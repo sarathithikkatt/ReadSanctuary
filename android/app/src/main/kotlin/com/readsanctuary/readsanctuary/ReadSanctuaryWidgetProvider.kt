@@ -1,39 +1,41 @@
 package com.readsanctuary.readsanctuary
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
-import android.appwidget.AppWidgetProvider
 import android.content.Context
-import android.content.Intent
+import android.content.SharedPreferences
 import android.graphics.BitmapFactory
 import android.view.View
 import android.widget.RemoteViews
+import es.antonborri.home_widget.HomeWidgetLaunchIntent
+import es.antonborri.home_widget.HomeWidgetProvider
 import java.io.File
 
-class ReadSanctuaryWidgetProvider : AppWidgetProvider() {
+class ReadSanctuaryWidgetProvider : HomeWidgetProvider() {
 
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray
+        appWidgetIds: IntArray,
+        widgetData: SharedPreferences
     ) {
-        val widgetData = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+        val flutterSharedPrefs = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
+
         for (appWidgetId in appWidgetIds) {
             val views = RemoteViews(context.packageName, R.layout.shelf_widget_layout)
 
             // Setup launch intent to open app on widget tap
-            val intent = Intent(context, MainActivity::class.java)
-            val pendingIntent = PendingIntent.getActivity(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val pendingIntent = HomeWidgetLaunchIntent.getActivity(context, MainActivity::class.java)
             views.setOnClickPendingIntent(R.id.shelf_widget_root, pendingIntent)
 
-            // Retrieve rendered shelf image path
-            val imagePath = widgetData.getString("flutter.shelf_widget_image", null)
-            val shelfTitle = widgetData.getString("flutter.shelf_widget_title", "ReadSanctuary")
+            // Retrieve rendered shelf image path (from HomeWidgetPreferences or FlutterSharedPreferences fallback)
+            val imagePath = widgetData.getString("shelf_widget_image", null)
+                ?: flutterSharedPrefs.getString("flutter.shelf_widget_image", null)
+                ?: widgetData.getString("flutter.shelf_widget_image", null)
+
+            val shelfTitle = widgetData.getString("shelf_widget_title", null)
+                ?: flutterSharedPrefs.getString("flutter.shelf_widget_title", null)
+                ?: widgetData.getString("flutter.shelf_widget_title", null)
+                ?: "ReadSanctuary"
 
             var hasValidImage = false
             if (!imagePath.isNullOrEmpty()) {

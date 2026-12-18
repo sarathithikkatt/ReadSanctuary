@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
@@ -43,7 +44,7 @@ class BookActionButtons extends ConsumerWidget {
               children: [
                 CircularProgressIndicator(),
                 SizedBox(height: 16),
-                Text('Searching Internet Archive & Gutenberg...'),
+                Text('Searching Standard Ebooks, Internet Archive & Gutenberg...'),
               ],
             ),
           ),
@@ -195,6 +196,45 @@ class BookActionButtons extends ConsumerWidget {
     }
   }
 
+  Future<void> _handleCropSpine(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    Uint8List? coverBytes;
+    if (book.coverPath != null && book.coverPath!.isNotEmpty) {
+      try {
+        final storage = ref.read(imageStorageHelperProvider);
+        final absPath = await storage.resolveAbsolutePath(book.coverPath!);
+        final file = File(absPath);
+        if (await file.exists()) {
+          coverBytes = await file.readAsBytes();
+        }
+      } catch (_) {
+        // Fallback to empty cropper
+      }
+    }
+
+    if (!context.mounted) return;
+    final customSpinePath = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        builder: (_) => SpineCropperScreen(
+          bookId: book.id,
+          initialImageBytes: coverBytes,
+        ),
+      ),
+    );
+    if (customSpinePath != null && context.mounted) {
+      final db = ref.read(appDatabaseProvider);
+      await db.bookDao.updateBook(
+        book.copyWith(
+          customSpinePath: drift.Value(customSpinePath),
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+        ),
+      );
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Custom spine updated! 🎨')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hasFile = book.pdfPath != null && book.pdfPath!.isNotEmpty;
@@ -273,18 +313,17 @@ class BookActionButtons extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 10),
-          // Secondary actions for books with attached PDF/eBook
+          // Row 2: Primary reading actions
           Row(
             children: [
               Expanded(
-                flex: 3,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF6B1D2F),
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   ),
                   icon: const Icon(Icons.timer_outlined, size: 18),
                   label: const Text(
@@ -302,13 +341,12 @@ class BookActionButtons extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                flex: 3,
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     backgroundColor: Colors.white,
                     side: BorderSide(color: Colors.black.withOpacity(0.12)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                   ),
                   icon: const Icon(Icons.document_scanner_outlined, size: 18),
                   label: const Text(
@@ -327,72 +365,69 @@ class BookActionButtons extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.black.withOpacity(0.1)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Row 3: Physical spine and cover personalization
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: BorderSide(color: Colors.black.withOpacity(0.1)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  ),
+                  icon: const Icon(Icons.crop, size: 16),
+                  label: const Text(
+                    'Crop Spine',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                  ),
+                  onPressed: () => _handleCropSpine(context, ref),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.crop, size: 18),
-                      tooltip: 'Crop Spine',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final customSpinePath =
-                            await Navigator.of(context).push<String>(
-                          MaterialPageRoute(
-                            builder: (_) => SpineCropperScreen(bookId: book.id),
-                          ),
-                        );
-                        if (customSpinePath != null && context.mounted) {
-                          final db = ref.read(appDatabaseProvider);
-                          await db.bookDao.updateBook(
-                            book.copyWith(
-                              customSpinePath: drift.Value(customSpinePath),
-                              updatedAt: DateTime.now().millisecondsSinceEpoch,
-                            ),
-                          );
-                          messenger.showSnackBar(
-                            const SnackBar(content: Text('Custom spine updated! 🎨')),
-                          );
-                        }
-                      },
-                    ),
-                    Container(width: 1, height: 18, color: Colors.black.withOpacity(0.08)),
-                    IconButton(
-                      icon: const Icon(Icons.flip_to_back, size: 18),
-                      tooltip: 'Set Back Cover',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final picker = ImagePicker();
-                        final picked = await picker.pickImage(source: ImageSource.gallery);
-                        if (picked != null) {
-                          final storage = ref.read(imageStorageHelperProvider);
-                          final bytes = await File(picked.path).readAsBytes();
-                          final relPath = await storage.saveCoverBytes(
-                            bytes,
-                            filename: 'back_${book.id}.jpg',
-                          );
-                          final db = ref.read(appDatabaseProvider);
-                          await db.bookDao.updateBook(
-                            book.copyWith(
-                              backCoverPath: drift.Value(relPath),
-                              updatedAt: DateTime.now().millisecondsSinceEpoch,
-                            ),
-                          );
-                          messenger.showSnackBar(
-                            const SnackBar(content: Text('Back cover updated! 🎨')),
-                          );
-                        }
-                      },
-                    ),
-                  ],
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: BorderSide(color: Colors.black.withOpacity(0.1)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  ),
+                  icon: const Icon(Icons.flip_to_back, size: 16),
+                  label: const Text(
+                    'Set Back Cover',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                  ),
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final picker = ImagePicker();
+                    final picked = await picker.pickImage(source: ImageSource.gallery);
+                    if (picked != null) {
+                      final storage = ref.read(imageStorageHelperProvider);
+                      final bytes = await File(picked.path).readAsBytes();
+                      final relPath = await storage.saveCoverBytes(
+                        bytes,
+                        filename: 'back_${book.id}.jpg',
+                      );
+                      final db = ref.read(appDatabaseProvider);
+                      await db.bookDao.updateBook(
+                        book.copyWith(
+                          backCoverPath: drift.Value(relPath),
+                          updatedAt: DateTime.now().millisecondsSinceEpoch,
+                        ),
+                      );
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('Back cover updated! 🎨')),
+                      );
+                    }
+                  },
                 ),
               ),
             ],
@@ -455,7 +490,50 @@ class BookActionButtons extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 10),
-          // Row 2: Digital copies & Spine customization
+          // Row 2: Digital copy options
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: BorderSide(color: Colors.black.withOpacity(0.12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                  ),
+                  icon: const Icon(Icons.download_outlined, size: 16),
+                  label: const Text(
+                    'Find Free PDF',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  onPressed: () => _handleFindFreePdf(context, ref),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: BorderSide(color: Colors.black.withOpacity(0.12)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                  ),
+                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  label: const Text(
+                    'Upload PDF',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                  onPressed: () => _handleUploadPdf(context, ref),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          // Row 3: Physical spine and cover personalization
           Row(
             children: [
               Expanded(
@@ -464,16 +542,16 @@ class BookActionButtons extends ConsumerWidget {
                     backgroundColor: Colors.white,
                     side: BorderSide(color: Colors.black.withOpacity(0.1)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   ),
-                  icon: const Icon(Icons.upload_file_outlined, size: 16),
+                  icon: const Icon(Icons.crop, size: 16),
                   label: const Text(
-                    'Upload PDF',
+                    'Crop Spine',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                   ),
-                  onPressed: () => _handleUploadPdf(context, ref),
+                  onPressed: () => _handleCropSpine(context, ref),
                 ),
               ),
               const SizedBox(width: 8),
@@ -483,84 +561,38 @@ class BookActionButtons extends ConsumerWidget {
                     backgroundColor: Colors.white,
                     side: BorderSide(color: Colors.black.withOpacity(0.1)),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
                   ),
-                  icon: const Icon(Icons.download_outlined, size: 16),
+                  icon: const Icon(Icons.flip_to_back, size: 16),
                   label: const Text(
-                    'Find Free PDF',
+                    'Set Back Cover',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
                   ),
-                  onPressed: () => _handleFindFreePdf(context, ref),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.black.withOpacity(0.1)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.crop, size: 18),
-                      tooltip: 'Crop Spine',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final customSpinePath =
-                            await Navigator.of(context).push<String>(
-                          MaterialPageRoute(
-                            builder: (_) => SpineCropperScreen(bookId: book.id),
-                          ),
-                        );
-                        if (customSpinePath != null && context.mounted) {
-                          final db = ref.read(appDatabaseProvider);
-                          await db.bookDao.updateBook(
-                            book.copyWith(
-                              customSpinePath: drift.Value(customSpinePath),
-                              updatedAt: DateTime.now().millisecondsSinceEpoch,
-                            ),
-                          );
-                          messenger.showSnackBar(
-                            const SnackBar(content: Text('Custom spine updated! 🎨')),
-                          );
-                        }
-                      },
-                    ),
-                    Container(width: 1, height: 18, color: Colors.black.withOpacity(0.08)),
-                    IconButton(
-                      icon: const Icon(Icons.flip_to_back, size: 18),
-                      tooltip: 'Set Back Cover',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        final picker = ImagePicker();
-                        final picked = await picker.pickImage(source: ImageSource.gallery);
-                        if (picked != null) {
-                          final storage = ref.read(imageStorageHelperProvider);
-                          final bytes = await File(picked.path).readAsBytes();
-                          final relPath = await storage.saveCoverBytes(
-                            bytes,
-                            filename: 'back_${book.id}.jpg',
-                          );
-                          final db = ref.read(appDatabaseProvider);
-                          await db.bookDao.updateBook(
-                            book.copyWith(
-                              backCoverPath: drift.Value(relPath),
-                              updatedAt: DateTime.now().millisecondsSinceEpoch,
-                            ),
-                          );
-                          messenger.showSnackBar(
-                            const SnackBar(content: Text('Back cover updated! 🎨')),
-                          );
-                        }
-                      },
-                    ),
-                  ],
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final picker = ImagePicker();
+                    final picked = await picker.pickImage(source: ImageSource.gallery);
+                    if (picked != null) {
+                      final storage = ref.read(imageStorageHelperProvider);
+                      final bytes = await File(picked.path).readAsBytes();
+                      final relPath = await storage.saveCoverBytes(
+                        bytes,
+                        filename: 'back_${book.id}.jpg',
+                      );
+                      final db = ref.read(appDatabaseProvider);
+                      await db.bookDao.updateBook(
+                        book.copyWith(
+                          backCoverPath: drift.Value(relPath),
+                          updatedAt: DateTime.now().millisecondsSinceEpoch,
+                        ),
+                      );
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('Back cover updated! 🎨')),
+                      );
+                    }
+                  },
                 ),
               ),
             ],

@@ -7,10 +7,13 @@ import '../../../../core/constants/book_formats.dart';
 import '../../../../core/constants/reading_statuses.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/color_extractor.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/image_storage_helper.dart';
 import '../../../../data/local/database.dart';
+import '../../../../data/services/lending_reminder_service.dart';
 import '../../../../data/services/shelf_widget_service.dart';
 import '../../book_search/book_search_screen.dart';
+import '../../scanner/barcode_scanner_screen.dart';
 
 /// Modal dialog for manually creating and placing a new book on a shelf.
 class AddBookDialog extends StatefulWidget {
@@ -54,6 +57,9 @@ class _AddBookDialogState extends State<AddBookDialog> {
   final _titleCtrl = TextEditingController();
   final _authorCtrl = TextEditingController();
   final _pageCtrl = TextEditingController(text: '300');
+  final _totalDurationCtrl = TextEditingController(text: '08:00');
+  final _borrowerCtrl = TextEditingController();
+  final _remindDaysCtrl = TextEditingController(text: '14');
   final _seriesNameCtrl = TextEditingController();
   final _seriesIdxCtrl = TextEditingController();
 
@@ -90,6 +96,9 @@ class _AddBookDialogState extends State<AddBookDialog> {
     _titleCtrl.dispose();
     _authorCtrl.dispose();
     _pageCtrl.dispose();
+    _totalDurationCtrl.dispose();
+    _borrowerCtrl.dispose();
+    _remindDaysCtrl.dispose();
     _seriesNameCtrl.dispose();
     _seriesIdxCtrl.dispose();
     super.dispose();
@@ -100,10 +109,47 @@ class _AddBookDialogState extends State<AddBookDialog> {
     final author = _authorCtrl.text.trim();
     if (title.isEmpty || _selectedShelfId == null) return;
 
+    final authorsList = [author.isNotEmpty ? author : 'Unknown Author'];
+    final existing = await widget.bookDao.findDuplicateBook(
+      title: title,
+      authors: authorsList,
+    );
+    if (existing != null && mounted) {
+      final addAnyway = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Duplicate Book Detected'),
+          content: Text(
+            '"${existing.title}" is already in your library. Add another copy anyway?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Add Anyway'),
+            ),
+          ],
+        ),
+      );
+      if (addAnyway != true) return;
+    }
+
     final bookId = _uuid.v4();
     final now = DateTime.now().millisecondsSinceEpoch;
     final spineColors = ColorExtractor.generateFromTitle(title);
-    final pages = int.tryParse(_pageCtrl.text.trim()) ?? 250;
+    final isAudiobook = _format == BookFormat.audiobook.id;
+    final pages = isAudiobook ? 250 : (int.tryParse(_pageCtrl.text.trim()) ?? 250);
+    final totalDurationMinutes =
+        isAudiobook ? Formatters.parseHhMm(_totalDurationCtrl.text) : null;
+    final isLent = _status == ReadingStatus.lent.id;
+    final borrower = isLent && _borrowerCtrl.text.trim().isNotEmpty
+        ? _borrowerCtrl.text.trim()
+        : null;
+    final remindDays =
+        isLent ? int.tryParse(_remindDaysCtrl.text.trim()) : null;
     final seriesIdx = double.tryParse(_seriesIdxCtrl.text.trim());
 
     // 1. Insert Book
@@ -111,6 +157,7 @@ class _AddBookDialogState extends State<AddBookDialog> {
       BooksCompanion.insert(
         id: bookId,
         title: title,
+        subtitle: drift.Value(borrower),
         authors: jsonEncode([author.isNotEmpty ? author : 'Unknown Author']),
         pageCount: drift.Value(pages),
         format: drift.Value(_format),
@@ -124,12 +171,25 @@ class _AddBookDialogState extends State<AddBookDialog> {
         seriesIndex: drift.Value(seriesIdx),
         pdfPath: drift.Value(_pickedPdfPath),
         lastReadPage: const drift.Value(1),
+        totalDurationMinutes: drift.Value(totalDurationMinutes),
+        listenedDurationMinutes: isAudiobook ? const drift.Value(0) : const drift.Value(null),
+        lentAt: isLent ? drift.Value(now) : const drift.Value(null),
+        remindAfterDays: drift.Value(remindDays),
         spineColorHex: spineColors.spineColorHex,
         spineTextHex: spineColors.spineTextHex,
         createdAt: now,
         updatedAt: now,
       ),
     );
+
+    if (isLent && remindDays != null && remindDays > 0) {
+      try {
+        final inserted = await widget.bookDao.getBookById(bookId);
+        if (inserted != null) {
+          await LendingReminderService().syncForBook(inserted);
+        }
+      } catch (_) {}
+    }
 
     // 2. Insert ShelfItem
     final existingItems =
@@ -192,35 +252,115 @@ class _AddBookDialogState extends State<AddBookDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Switch to online search prompt
-            Container(
-              decoration: BoxDecoration(
-                color: AppColors.primaryBurgundy.withOpacity(0.05),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                    color: AppColors.primaryBurgundy.withOpacity(0.12)),
-              ),
-              child: TextButton.icon(
-                icon: const Icon(Icons.search,
-                    size: 18, color: AppColors.primaryBurgundy),
-                label: const Text(
-                  'Search Online / Free Books',
-                  style: TextStyle(
-                    color: AppColors.primaryBurgundy,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
+            // Quick Launch Row for 1-Tap Barcode & Online Discovery
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => BarcodeScannerScreen(
+                              initialShelfId: _selectedShelfId),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.purple.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: Colors.purple.shade200.withOpacity(0.5)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.qr_code_scanner,
+                              size: 18, color: Colors.purple.shade700),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Scan Barcode',
+                              style: TextStyle(
+                                color: Colors.purple.shade800,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          BookSearchScreen(initialShelfId: _selectedShelfId),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              BookSearchScreen(initialShelfId: _selectedShelfId),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryBurgundy.withOpacity(0.06),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: AppColors.primaryBurgundy.withOpacity(0.18)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.search,
+                              size: 18, color: AppColors.primaryBurgundy),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Search Online / Free Books',
+                              style: TextStyle(
+                                color: AppColors.primaryBurgundy,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(child: Divider(color: Colors.grey.shade300, height: 1)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'or enter manually',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.grey.shade500,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                Expanded(child: Divider(color: Colors.grey.shade300, height: 1)),
+              ],
             ),
             const SizedBox(height: 12),
             TextField(
@@ -237,11 +377,21 @@ class _AddBookDialogState extends State<AddBookDialog> {
               children: [
                 Expanded(
                   flex: 1,
-                  child: TextField(
-                    controller: _pageCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(labelText: 'Page Count'),
-                  ),
+                  child: _format == BookFormat.audiobook.id
+                      ? TextField(
+                          controller: _totalDurationCtrl,
+                          keyboardType: TextInputType.datetime,
+                          decoration: const InputDecoration(
+                            labelText: 'Duration (hh:mm)',
+                            hintText: '08:30',
+                          ),
+                        )
+                      : TextField(
+                          controller: _pageCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration:
+                              const InputDecoration(labelText: 'Page Count'),
+                        ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -292,10 +442,20 @@ class _AddBookDialogState extends State<AddBookDialog> {
                   child: DropdownButtonFormField<String>(
                     isExpanded: true,
                     value: _status,
-                    decoration: const InputDecoration(labelText: 'Status'),
+                    decoration: const InputDecoration(
+                      labelText: 'Status',
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                    ),
                     items: ReadingStatus.values
-                        .map((s) =>
-                            DropdownMenuItem(value: s.id, child: Text(s.label)))
+                        .map((s) => DropdownMenuItem(
+                            value: s.id,
+                            child: Text(
+                              s.label,
+                              style: const TextStyle(
+                                  fontSize: 13, fontFamily: 'Roboto'),
+                              overflow: TextOverflow.ellipsis,
+                            )))
                         .toList(),
                     onChanged: (val) {
                       if (val != null) setState(() => _status = val);
@@ -307,11 +467,20 @@ class _AddBookDialogState extends State<AddBookDialog> {
                   child: DropdownButtonFormField<String>(
                     isExpanded: true,
                     value: _selectedShelfId,
-                    decoration:
-                        const InputDecoration(labelText: 'Target Shelf'),
+                    decoration: const InputDecoration(
+                      labelText: 'Target Shelf',
+                      contentPadding:
+                          EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                    ),
                     items: _shelves
-                        .map((s) =>
-                            DropdownMenuItem(value: s.id, child: Text(s.name)))
+                        .map((s) => DropdownMenuItem(
+                            value: s.id,
+                            child: Text(
+                              s.name,
+                              style: const TextStyle(
+                                  fontSize: 13, fontFamily: 'Roboto'),
+                              overflow: TextOverflow.ellipsis,
+                            )))
                         .toList(),
                     onChanged: (val) {
                       if (val != null) setState(() => _selectedShelfId = val);
@@ -320,6 +489,35 @@ class _AddBookDialogState extends State<AddBookDialog> {
                 ),
               ],
             ),
+            if (_status == ReadingStatus.lent.id) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextField(
+                      controller: _borrowerCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Lent to (Borrower)',
+                        hintText: 'e.g. Alex',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 1,
+                    child: TextField(
+                      controller: _remindDaysCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Remind (days)',
+                        hintText: '14',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 10),
             // Upload PDF Option
             OutlinedButton.icon(

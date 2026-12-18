@@ -107,4 +107,48 @@ abstract final class ShelfThemeDialogs {
       await shelfDao.deleteShelf(shelf.id);
     }
   }
+
+  /// Opens a picker dialog for optional ambient shelf lighting overlays.
+  static Future<String?> showShelfLightingDialog({
+    required BuildContext context,
+    required String currentLightingId,
+    bool isProUser = false,
+  }) async {
+    return showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Shelf Lighting Overlay'),
+        children: ShelfLightingStyle.values.map((style) {
+          final isLocked =
+              ProFeatureGate.requiresProForShelfLighting(style.id, isProUser);
+          final isSelected = style.id == currentLightingId;
+          return SimpleDialogOption(
+            onPressed: () {
+              if (isLocked) {
+                Navigator.of(context).pop();
+                ProPaywallSheet.show(context, 'Shelf Lighting "${style.name}"');
+              } else {
+                Navigator.of(context).pop(style.id);
+              }
+            },
+            child: ListTile(
+              leading: Icon(
+                style == ShelfLightingStyle.none
+                    ? Icons.wb_sunny_outlined
+                    : Icons.lightbulb_outline,
+                color: isSelected ? Colors.amber.shade800 : null,
+              ),
+              title: Text(style.name),
+              subtitle: Text(style.description),
+              trailing: isLocked
+                  ? const Icon(Icons.lock, size: 16, color: Colors.amber)
+                  : (isSelected
+                      ? const Icon(Icons.check, size: 16, color: Colors.green)
+                      : null),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
 }

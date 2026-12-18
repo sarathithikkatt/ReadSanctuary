@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../../core/utils/formatters.dart';
 import '../../../data/local/database.dart';
+import '../../../data/services/lending_reminder_service.dart';
 import 'dialogs/edit_book_dialog.dart';
 import 'widgets/book_action_buttons.dart';
 import 'widgets/book_detail_header.dart';
@@ -65,6 +66,9 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     if (confirmed == true && mounted) {
       final db = ref.read(appDatabaseProvider);
       await db.bookDao.deleteBook(book.id);
+      try {
+        await ref.read(lendingReminderServiceProvider).cancelReminder(book.id);
+      } catch (_) {}
       if (mounted) Navigator.of(context).pop();
     }
   }
@@ -73,8 +77,10 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     final sessionDao = ref.read(sessionDaoProvider);
     final notes = await sessionDao.getNotesForBook(book.id);
 
-    final quotes = notes.where((n) => n.noteType == 'quote').toList();
-    final thoughts = notes.where((n) => n.noteType == 'thought').toList();
+    final quotes =
+        notes.where((n) => n.noteType.toLowerCase() == 'quote').toList();
+    final thoughts =
+        notes.where((n) => n.noteType.toLowerCase() == 'thought').toList();
 
     final buffer = StringBuffer();
     buffer.writeln('📚 ReadSanctuary Reading Review: "${book.title}"');

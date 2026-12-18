@@ -1,6 +1,7 @@
-# Root test captures and temporary emulator screenshots
+# Root test captures, temporary emulator screenshots, and scratch PDFs
 /*.png
 /*.jpg
+/*.pdf
 /*.xml
 
 # Miscellaneous
@@ -35,6 +36,7 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/coverage/
 
 # Symbolication related
 app.*.symbols

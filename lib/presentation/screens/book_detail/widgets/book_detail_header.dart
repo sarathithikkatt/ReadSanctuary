@@ -1,8 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/book_formats.dart';
 import '../../../../core/constants/reading_statuses.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../data/local/database.dart';
+import '../../../../domain/models/audiobook_progress.dart';
 import '../../bookshelf/widgets/book_cover_tilt_widget.dart';
 import '../../bookshelf/widgets/interactive_3d_book_viewer.dart';
 
@@ -139,7 +142,11 @@ class BookDetailHeader extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                     backgroundColor: const Color(0xFFEFEBE4),
                     side: BorderSide(color: Colors.black.withOpacity(0.06)),
-                    label: Text('${book.pageCount} pgs'),
+                    label: Text(
+                      book.format.toLowerCase() == BookFormat.audiobook.id
+                          ? '${Formatters.formatHhMm(book.listenedDurationMinutes ?? 0)} / ${Formatters.formatHhMm(book.totalDurationMinutes ?? 0)} (${AudiobookProgress.calculatePercent(listenedDurationMinutes: book.listenedDurationMinutes, totalDurationMinutes: book.totalDurationMinutes)}%)'
+                          : '${book.pageCount} pgs',
+                    ),
                   ),
                   Chip(
                     padding: EdgeInsets.zero,
@@ -218,12 +225,14 @@ class BookDetailHeader extends StatelessWidget {
                   children: [
                     const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
                     const SizedBox(width: 4),
-                    Text(
-                      '${book.rating!.toStringAsFixed(2)} / 5.0',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        color: Color(0xFF2C2C2C),
+                    Expanded(
+                      child: Text(
+                        '${book.rating!.toStringAsFixed(2)} / 5.0',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          color: Color(0xFF2C2C2C),
+                        ),
                       ),
                     ),
                   ],

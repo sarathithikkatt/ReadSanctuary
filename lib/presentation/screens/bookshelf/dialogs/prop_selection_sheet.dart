@@ -233,7 +233,7 @@ class PropSelectionSheet extends ConsumerWidget {
                       fontSize: 12.5,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5,
-                      color: Colors.grey,
+                      color: Color(0xFF616161),
                     ),
                   ),
                 ),
@@ -374,6 +374,12 @@ class PropSelectionSheet extends ConsumerWidget {
             ? Image.asset(
                 prop.assetPath!,
                 fit: BoxFit.contain,
+                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                  if (wasSynchronouslyLoaded || frame != null) {
+                    return child;
+                  }
+                  return Icon(prop.fallbackIcon, color: Colors.amber.shade900);
+                },
                 errorBuilder: (_, __, ___) => Icon(prop.fallbackIcon),
               )
             : Icon(prop.fallbackIcon, color: Colors.amber.shade900),

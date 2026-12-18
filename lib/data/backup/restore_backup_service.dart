@@ -129,6 +129,15 @@ class RestoreBackupService {
           pdfPath: Value(raw['pdf_path']?.toString()),
           lastReadPage:
               Value((raw['last_read_page'] as num?)?.toInt() ?? 1),
+          lastReadParagraphIndex:
+              Value((raw['last_read_paragraph_index'] as num?)?.toInt()),
+          totalDurationMinutes:
+              Value((raw['total_duration_minutes'] as num?)?.toInt()),
+          listenedDurationMinutes:
+              Value((raw['listened_duration_minutes'] as num?)?.toInt()),
+          lentAt: Value((raw['lent_at'] as num?)?.toInt()),
+          remindAfterDays:
+              Value((raw['remind_after_days'] as num?)?.toInt()),
           spineColorHex:
               Value((raw['spine_color_hex'] as num?)?.toInt() ?? 0xFF123456),
           spineTextHex:

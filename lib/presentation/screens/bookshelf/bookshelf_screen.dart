@@ -6,14 +6,17 @@ import '../../../data/local/database.dart';
 import '../../../data/services/shelf_widget_service.dart';
 import '../../providers/filtered_library_provider.dart';
 import '../../providers/library_filter_provider.dart';
+import '../../providers/series_provider.dart';
 import '../book_search/book_search_screen.dart';
 import '../scanner/barcode_scanner_screen.dart';
+import '../settings_backup/settings_backup_screen.dart';
 import 'dialogs/add_book_dialog.dart';
 import 'dialogs/add_shelf_dialog.dart';
 import 'dialogs/library_filter_bottom_sheet.dart';
 import 'manage_shelves_screen.dart';
 import 'shelf_share_exporter.dart';
 import 'widgets/library_grid_view.dart';
+import 'widgets/onboarding_cta_card.dart';
 import 'widgets/shelf_empty_state.dart';
 import 'widgets/shelf_section.dart';
 
@@ -33,11 +36,13 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
   bool _isSearching = false;
   final TextEditingController _searchController = TextEditingController();
   late final Stream<List<Shelf>> _shelvesStream;
+  late final Stream<List<Book>> _booksStream;
 
   @override
   void initState() {
     super.initState();
     _shelvesStream = ref.read(shelfDaoProvider).watchAllShelves();
+    _booksStream = ref.read(bookDaoProvider).watchAllBooks();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(shelfWidgetServiceProvider).updateWidget();
     });
@@ -127,25 +132,11 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
             onPressed: () =>
                 setState(() => _isGridLibraryMode = !_isGridLibraryMode),
           ),
-          if (_isGridLibraryMode)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: Icon(filterState.isGridView ? Icons.view_list : Icons.grid_view, size: 22),
-              tooltip: filterState.isGridView ? 'List View' : 'Grid View',
-              onPressed: () => filterNotifier.toggleGridView(),
-            ),
-          if (_isGridLibraryMode)
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.filter_list, size: 22),
-              tooltip: 'Filter & Sort',
-              onPressed: () => LibraryFilterBottomSheet.show(context),
-            ),
           if (!_isGridLibraryMode)
             IconButton(
               visualDensity: VisualDensity.compact,
               icon: Icon(_isReorderMode ? Icons.done : Icons.swap_horiz, size: 22),
-              tooltip: _isReorderMode ? 'Done Reordering' : 'Reorder Books',
+              tooltip: _isReorderMode ? 'Done Reordering' : 'Reorder Books & Props',
               onPressed: () => setState(() => _isReorderMode = !_isReorderMode),
             ),
           PopupMenuButton<String>(
@@ -153,12 +144,6 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             onSelected: (value) {
               switch (value) {
-                case 'barcode':
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const BarcodeScannerScreen()),
-                  );
-                  break;
                 case 'search_free':
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -189,16 +174,6 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                     Icon(Icons.category_outlined, size: 20),
                     SizedBox(width: 8),
                     Text('Manage Shelves'),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: 'barcode',
-                child: Row(
-                  children: [
-                    Icon(Icons.qr_code_scanner, size: 20),
-                    SizedBox(width: 8),
-                    Text('Scan Barcode'),
                   ],
                 ),
               ),
@@ -257,10 +232,11 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
     LibraryFilterNotifier filterNotifier,
   ) {
     final filteredAsync = ref.watch(filteredBooksProvider);
+    final seriesAsync = ref.watch(seriesListProvider);
 
     return Column(
       children: [
-        // Category / Shelf Tab Bar
+        // Category / Shelf Tab Bar & Library Toolbar
         StreamBuilder<List<Shelf>>(
           stream: _shelvesStream,
           builder: (context, snapshot) {
@@ -268,90 +244,185 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
             return Container(
               height: 48,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: ListView(
-                scrollDirection: Axis.horizontal,
+              child: Row(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      showCheckmark: false,
-                      label: const Text('All Books'),
-                      selected: filterState.shelfId == null,
-                      selectedColor: AppColors.primaryBurgundy.withOpacity(0.14),
-                      side: BorderSide(
-                        color: filterState.shelfId == null
-                            ? AppColors.primaryBurgundy.withOpacity(0.4)
-                            : Colors.black.withOpacity(0.08),
-                      ),
-                      onSelected: (_) => filterNotifier.setShelfId(null),
+                  Expanded(
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: FilterChip(
+                            showCheckmark: false,
+                            label: const Text('All Books'),
+                            selected: filterState.shelfId == null,
+                            selectedColor: AppColors.primaryBurgundy.withOpacity(0.14),
+                            side: BorderSide(
+                              color: filterState.shelfId == null
+                                  ? AppColors.primaryBurgundy.withOpacity(0.4)
+                                  : Colors.black.withOpacity(0.08),
+                            ),
+                            onSelected: (_) => filterNotifier.setShelfId(null),
+                          ),
+                        ),
+                        for (final shelf in shelves)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: FilterChip(
+                              showCheckmark: false,
+                              label: Text(shelf.name),
+                              selected: filterState.shelfId == shelf.id,
+                              selectedColor:
+                                  AppColors.primaryBurgundy.withOpacity(0.14),
+                              side: BorderSide(
+                                color: filterState.shelfId == shelf.id
+                                    ? AppColors.primaryBurgundy.withOpacity(0.4)
+                                    : Colors.black.withOpacity(0.08),
+                              ),
+                              onSelected: (_) => filterNotifier.setShelfId(shelf.id),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  for (final shelf in shelves)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        showCheckmark: false,
-                        label: Text(shelf.name),
-                        selected: filterState.shelfId == shelf.id,
-                        selectedColor:
-                            AppColors.primaryBurgundy.withOpacity(0.14),
-                        side: BorderSide(
-                          color: filterState.shelfId == shelf.id
-                              ? AppColors.primaryBurgundy.withOpacity(0.4)
-                              : Colors.black.withOpacity(0.08),
-                        ),
-                        onSelected: (_) => filterNotifier.setShelfId(shelf.id),
-                      ),
+                  Container(
+                    height: 24,
+                    width: 1,
+                    color: Colors.black.withOpacity(0.08),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.collections_bookmark_outlined,
+                      size: 20,
+                      color: filterState.isSeriesView
+                          ? AppColors.primaryBurgundy
+                          : null,
                     ),
+                    tooltip: 'Series Tracker',
+                    onPressed: () => filterNotifier.toggleSeriesView(),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(filterState.isGridView ? Icons.view_list : Icons.grid_view, size: 20),
+                    tooltip: filterState.isGridView ? 'List View' : 'Grid View',
+                    onPressed: () => filterNotifier.toggleGridView(),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.filter_list, size: 20),
+                    tooltip: 'Filter & Sort',
+                    onPressed: () => LibraryFilterBottomSheet.show(context),
+                  ),
                 ],
               ),
             );
           },
         ),
         const Divider(height: 1),
-        // Books Grid / List
+        // Books Grid / List / Series
         Expanded(
-          child: filteredAsync.when(
-            data: (books) => LibraryGridView(
-              books: books,
-              isGridView: filterState.isGridView,
-            ),
-            loading: () => const Center(child: CircularProgressIndicator()),
-            error: (err, _) => Center(child: Text('Error: $err')),
-          ),
+          child: filterState.isSeriesView
+              ? seriesAsync.when(
+                  data: (groups) => LibraryGridView(
+                    books: const [],
+                    isSeriesView: true,
+                    seriesGroups: groups,
+                  ),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (err, _) => Center(child: Text('Error: $err')),
+                )
+              : filteredAsync.when(
+                  data: (books) => LibraryGridView(
+                    books: books,
+                    isGridView: filterState.isGridView,
+                  ),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (err, _) => Center(child: Text('Error: $err')),
+                ),
         ),
       ],
+    );
+  }
+
+  Widget _buildOnboardingCard(BuildContext context) {
+    return OnboardingCtaCard(
+      onImportCsv: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const SettingsBackupScreen()),
+      ),
+      onScanShelf: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+      ),
+      onBrowseClassics: () => Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const BookSearchScreen(initialFilterFreeOnly: true),
+        ),
+      ),
     );
   }
 
   Widget _buildTactileBookshelfMode(ShelfDao shelfDao, BookDao bookDao) {
     return RepaintBoundary(
       key: _shelfExportKey,
-      child: StreamBuilder<List<Shelf>>(
-        stream: _shelvesStream,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData &&
-              snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+      child: StreamBuilder<List<Book>>(
+        stream: _booksStream,
+        builder: (context, booksSnap) {
+          final hasBooks = booksSnap.hasData && booksSnap.data!.isNotEmpty;
+          final showOnboarding =
+              booksSnap.connectionState != ConnectionState.waiting && !hasBooks;
 
-          final shelves = snapshot.data ?? [];
-          if (shelves.isEmpty) {
-            return ShelfEmptyState(
-              onAddShelf: () => AddShelfDialog.show(context, shelfDao),
-            );
-          }
+          return StreamBuilder<List<Shelf>>(
+            stream: _shelvesStream,
+            builder: (context, snapshot) {
+              if (!snapshot.hasData &&
+                  snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
 
-          return ListView.builder(
-            padding: const EdgeInsets.only(bottom: 80.0),
-            itemCount: shelves.length,
-            itemBuilder: (context, index) {
-              final shelf = shelves[index];
-              return ShelfSection(
-                shelf: shelf,
-                shelfDao: shelfDao,
-                bookDao: bookDao,
-                isReorderable: _isReorderMode,
+              final shelves = snapshot.data ?? [];
+              if (shelves.isEmpty) {
+                if (showOnboarding) {
+                  return ListView(
+                    padding: const EdgeInsets.only(bottom: 80.0),
+                    children: [
+                      _buildOnboardingCard(context),
+                      ShelfEmptyState(
+                        onAddShelf: () => AddShelfDialog.show(context, shelfDao),
+                      ),
+                    ],
+                  );
+                }
+                return ShelfEmptyState(
+                  onAddShelf: () => AddShelfDialog.show(context, shelfDao),
+                );
+              }
+
+              final totalCount =
+                  shelves.length + (showOnboarding ? 1 : 0);
+
+              return ListView.builder(
+                padding: const EdgeInsets.only(bottom: 80.0),
+                itemCount: totalCount,
+                itemBuilder: (context, index) {
+                  if (showOnboarding && index == 0) {
+                    return KeyedSubtree(
+                      key: const ValueKey('onboarding_cta_list_slot'),
+                      child: _buildOnboardingCard(context),
+                    );
+                  }
+                  final shelfIndex = showOnboarding ? index - 1 : index;
+                  final shelf = shelves[shelfIndex];
+                  return ShelfSection(
+                    key: ValueKey('shelf_section_${shelf.id}'),
+                    shelf: shelf,
+                    shelfDao: shelfDao,
+                    bookDao: bookDao,
+                    isReorderable: _isReorderMode,
+                  );
+                },
               );
             },
           );

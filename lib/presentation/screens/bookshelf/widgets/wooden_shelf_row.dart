@@ -115,6 +115,7 @@ class WoodenShelfRow extends StatelessWidget {
   final String shelfName;
   final String woodThemeId;
   final String wallThemeId;
+  final String lightingStyleId;
   final Color? wallColor;
   final List<Widget> items;
   final bool isReorderable;
@@ -127,6 +128,7 @@ class WoodenShelfRow extends StatelessWidget {
     required this.shelfName,
     this.woodThemeId = 'oak',
     this.wallThemeId = 'warm_cream',
+    this.lightingStyleId = 'none',
     this.wallColor,
     required this.items,
     this.isReorderable = true,
@@ -134,10 +136,95 @@ class WoodenShelfRow extends StatelessWidget {
     this.shelfHeight = 200.0,
   });
 
+  Widget? _buildLightingOverlay(ShelfLightingStyle style) {
+    switch (style) {
+      case ShelfLightingStyle.none:
+        return null;
+      case ShelfLightingStyle.warmSconce:
+        return IgnorePointer(
+          child: Container(
+            key: const Key('shelf_lighting_overlay_warm_sconce'),
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment.topCenter,
+                radius: 1.1,
+                colors: [
+                  const Color(0xFFFFD98E).withOpacity(0.28),
+                  const Color(0xFFFFB74D).withOpacity(0.08),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        );
+      case ShelfLightingStyle.fairyLights:
+        return IgnorePointer(
+          child: Container(
+            key: const Key('shelf_lighting_overlay_fairy_lights'),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFFFFE59D).withOpacity(0.25),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6, left: 16, right: 16),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: List.generate(
+                    9,
+                    (i) => Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFFFF3C4),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFFFCA62).withOpacity(0.85),
+                            blurRadius: 8,
+                            spreadRadius: 2,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      case ShelfLightingStyle.moonlight:
+        return IgnorePointer(
+          child: Container(
+            key: const Key('shelf_lighting_overlay_moonlight'),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  const Color(0xFF8FB4FF).withOpacity(0.22),
+                  const Color(0xFF1A2542).withOpacity(0.18),
+                ],
+              ),
+            ),
+          ),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final woodTheme = ShelfWoodTheme.fromId(woodThemeId);
     final wallTheme = ShelfWallTheme.fromId(wallThemeId);
+    final lightingStyle = ShelfLightingStyle.fromId(lightingStyleId);
+    final lightingOverlay = _buildLightingOverlay(lightingStyle);
     const topSurfaceDepth = 14.0;
     const fasciaHeight = 18.0;
     const shadowDepth = 10.0;
@@ -162,53 +249,59 @@ class WoodenShelfRow extends StatelessWidget {
             // Shelf Content Area (Books & Props rest bottom-aligned on the shelf)
             SizedBox(
               height: shelfHeight,
-              child: isReorderable && onReorder != null
-                  ? ReorderableListView(
-                      scrollDirection: Axis.horizontal,
-                      onReorder: onReorder!,
-                      proxyDecorator: (Widget child, int index,
-                          Animation<double> animation) {
-                        return AnimatedBuilder(
-                          animation: animation,
-                          builder: (BuildContext context, Widget? _) {
-                            final double animValue = Curves.easeInOut
-                                .transform(animation.value);
-                            final double scale = 1.0 + (0.05 * animValue);
-                            return Transform.scale(
-                              scale: scale,
-                              alignment: Alignment.bottomCenter,
-                              child: Material(
-                                color: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                elevation: 0,
-                                child: child,
-                              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  isReorderable && onReorder != null
+                      ? ReorderableListView(
+                          scrollDirection: Axis.horizontal,
+                          onReorder: onReorder!,
+                          proxyDecorator: (Widget child, int index,
+                              Animation<double> animation) {
+                            return AnimatedBuilder(
+                              animation: animation,
+                              builder: (BuildContext context, Widget? _) {
+                                final double animValue = Curves.easeInOut
+                                    .transform(animation.value);
+                                final double scale = 1.0 + (0.05 * animValue);
+                                return Transform.scale(
+                                  scale: scale,
+                                  alignment: Alignment.bottomCenter,
+                                  child: Material(
+                                    color: Colors.transparent,
+                                    shadowColor: Colors.transparent,
+                                    elevation: 0,
+                                    child: child,
+                                  ),
+                                );
+                              },
                             );
                           },
-                        );
-                      },
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      children: [
-                        for (int i = 0; i < items.length; i++)
-                          KeyedSubtree(
-                            key: ValueKey(
-                                'shelf_item_${items[i].key ?? '$shelfId-$i'}'),
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: items[i],
-                            ),
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          children: [
+                            for (int i = 0; i < items.length; i++)
+                              KeyedSubtree(
+                                key: ValueKey(
+                                    'shelf_item_${items[i].key ?? '$shelfId-$i'}'),
+                                child: Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: items[i],
+                                ),
+                              ),
+                          ],
+                        )
+                      : SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: items,
                           ),
-                      ],
-                    )
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: items,
-                      ),
-                    ),
+                        ),
+                  if (lightingOverlay != null) Positioned.fill(child: lightingOverlay),
+                ],
+              ),
             ),
 
             // Wooden Shelf Structure (Top Surface, Bevel Fascia, Drop Shadow)

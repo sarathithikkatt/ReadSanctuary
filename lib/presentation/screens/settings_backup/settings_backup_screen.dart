@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
@@ -24,7 +25,13 @@ import 'widgets/pro_status_banner.dart';
 /// Screen managing Google Drive Cloud Sync (Pro), Local Backup Export/Import (.rsbk & .zip),
 /// Storage Management, and Settings.
 class SettingsBackupScreen extends ConsumerStatefulWidget {
-  const SettingsBackupScreen({super.key});
+  /// Optional override used by tests to simulate release (`false`) vs debug (`true`) builds.
+  final bool? debugModeOverride;
+
+  const SettingsBackupScreen({
+    super.key,
+    this.debugModeOverride,
+  });
 
   @override
   ConsumerState<SettingsBackupScreen> createState() =>
@@ -324,7 +331,12 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
 
       final content = await file.readAsString();
       final csvService = ref.read(csvImportServiceProvider);
-      final parseResult = csvService.parseCsv(content);
+      final db = ref.read(appDatabaseProvider);
+      var parseResult = await csvService.parseAndDeduplicateCsv(
+        content,
+        bookDao: db.bookDao,
+        strategy: CsvDuplicateStrategy.flag,
+      );
 
       if (parseResult.books.isEmpty) {
         if (mounted) {
@@ -335,7 +347,51 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
         return;
       }
 
-      final db = ref.read(appDatabaseProvider);
+      if (parseResult.duplicateCount > 0 && mounted) {
+        final choice = await showDialog<CsvDuplicateStrategy>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Duplicates Detected'),
+            content: Text(
+              '${parseResult.duplicateCount} book(s) in this CSV already match books in your library.\n\nHow would you like to proceed?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(null),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () =>
+                    Navigator.of(ctx).pop(CsvDuplicateStrategy.allow),
+                child: const Text('Import All'),
+              ),
+              ElevatedButton(
+                onPressed: () =>
+                    Navigator.of(ctx).pop(CsvDuplicateStrategy.skip),
+                child: const Text('Skip Duplicates'),
+              ),
+            ],
+          ),
+        );
+        if (choice == null) return;
+        if (choice == CsvDuplicateStrategy.skip) {
+          parseResult = await csvService.parseAndDeduplicateCsv(
+            content,
+            bookDao: db.bookDao,
+            strategy: CsvDuplicateStrategy.skip,
+          );
+          if (parseResult.books.isEmpty) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                    content: Text('All CSV entries were already in your library.')),
+              );
+            }
+            return;
+          }
+        }
+      }
+
       await db.bookDao.insertBooks(parseResult.books);
 
       var shelves = await db.shelfDao.getAllShelves();
@@ -438,10 +494,19 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     }
   }
 
+  bool get _isDebugEnabled => widget.debugModeOverride ?? kDebugMode;
+
   void _onVersionTapped() async {
     _creatorTapCount++;
     if (_creatorTapCount >= 7) {
       _creatorTapCount = 0;
+
+      // Release builds only expose standard voucher redemption; debug toggles require kDebugMode.
+      if (!_isDebugEnabled) {
+        await GiftRedeemDialog.show(context);
+        return;
+      }
+
       final isPro = ref.read(isProUserProvider);
       if (isPro) {
         final source =
@@ -529,7 +594,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Colors.grey),
+                        color: Color(0xFF616161)),
                   ),
                 ),
                 ListTile(
@@ -539,6 +604,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   subtitle: Text(_formatBytes(_dbSizeBytes)),
                   trailing: IconButton(
                     icon: const Icon(Icons.refresh, size: 20),
+                    tooltip: 'Refresh Storage Statistics',
                     onPressed: _refreshStorageStats,
                   ),
                 ),
@@ -557,6 +623,24 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                       }
                     },
                     child: const Text('Clear'),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.manage_search, color: Colors.indigo),
+                  title: const Text('Rebuild Search Index (FTS5)'),
+                  subtitle: const Text(
+                      'Repair full-text search index across titles, notes & descriptions'),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      await ref.read(bookDaoProvider).rebuildFtsIndex();
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text('Search index rebuilt! 🔍')),
+                        );
+                      }
+                    },
+                    child: const Text('Rebuild'),
                   ),
                 ),
                 ListTile(
@@ -581,7 +665,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Colors.grey),
+                        color: Color(0xFF616161)),
                   ),
                 ),
                 ListTile(
@@ -615,7 +699,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Colors.grey),
+                        color: Color(0xFF616161)),
                   ),
                 ),
                 ListTile(
@@ -671,7 +755,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                     style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Colors.grey),
+                        color: Color(0xFF616161)),
                   ),
                 ),
                 ListTile(
@@ -713,7 +797,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                               'ReadSanctuary v1.2.0',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.grey.shade500,
+                                color: Colors.grey.shade700,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
@@ -722,7 +806,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                               'Local-First • Offline-First • Open SQLite',
                               style: TextStyle(
                                 fontSize: 11,
-                                color: Colors.grey.shade400,
+                                color: Colors.grey.shade700,
                               ),
                             ),
                           ],

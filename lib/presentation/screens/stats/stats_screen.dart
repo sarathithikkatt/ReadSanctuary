@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/utils/streak_calculator.dart';
 import '../../../data/local/database.dart';
+import '../../../data/services/revenuecat_service.dart';
+import '../settings_backup/dialogs/pro_paywall_sheet.dart';
 import '../timer/dialogs/log_manual_session_dialog.dart';
 import 'widgets/format_distribution_pie_chart.dart';
 import 'widgets/monthly_pages_bar_chart.dart';
+import 'widgets/monthly_wrap_up_card.dart';
 import 'widgets/reading_metrics_row.dart';
 import 'widgets/streak_cards_row.dart';
+import 'widgets/wrap_up_exporter.dart';
 import 'widgets/yearly_goal_card.dart';
 
 /// Analytics & Reading Statistics Screen displaying daily reading streak cards,
@@ -27,7 +32,11 @@ class StatsScreen extends ConsumerStatefulWidget {
 
 class _StatsScreenState extends ConsumerState<StatsScreen> {
   static const String _spKeyYearlyGoal = 'shelfcraft_yearly_goal';
+  final GlobalKey _wrapUpExportKey = GlobalKey();
   late int _yearlyGoal;
+  WrapUpThemeStyle _wrapUpTheme = WrapUpThemeStyle.classicCream;
+  WrapUpAspectRatio _wrapUpRatio = WrapUpAspectRatio.portrait4x5;
+  bool _isYearlyWrapUp = false;
 
   @override
   void initState() {
@@ -148,6 +157,14 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
                   // 5. Book Format Distribution Pie Chart
                   FormatDistributionPieChart(books: books),
+                  const SizedBox(height: 28),
+
+                  // 6. Monthly / Yearly Reading Wrap-Up Card & 3.0x Exporter
+                  _buildWrapUpSection(
+                    books: books,
+                    sessions: sessions,
+                    currentStreak: streak.currentStreak,
+                  ),
                   const SizedBox(height: 32),
                 ],
               );
@@ -155,6 +172,128 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildWrapUpSection({
+    required List<Book> books,
+    required List<ReadingSession> sessions,
+    required int currentStreak,
+  }) {
+    final isPro = ref.watch(isProUserProvider);
+    final now = DateTime.now();
+    final periodStart = _isYearlyWrapUp
+        ? DateTime(now.year, 1, 1)
+        : DateTime(now.year, now.month, 1);
+    final periodLabel = _isYearlyWrapUp
+        ? '${now.year} Year in Books'
+        : DateFormat.yMMMM().format(now);
+
+    final finishedInPeriod = books.where((b) {
+      if (b.status != 'finished') return false;
+      final timestamp = b.finishedAt ?? b.updatedAt;
+      final finishedDate = DateTime.fromMillisecondsSinceEpoch(timestamp);
+      return !finishedDate.isBefore(periodStart);
+    }).toList();
+
+    final periodSessions = sessions.where((s) {
+      final dt = DateTime.fromMillisecondsSinceEpoch(s.startTime);
+      return !dt.isBefore(periodStart);
+    }).toList();
+
+    final totalPages = periodSessions.fold<int>(
+      0,
+      (sum, s) => sum + ((s.endPage - s.startPage) > 0 ? s.endPage - s.startPage : 0),
+    );
+    final totalMinutes =
+        periodSessions.fold<int>(0, (sum, s) => sum + s.durationSeconds) ~/ 60;
+
+    final effectiveTheme =
+        ProFeatureGate.requiresProForWrapUpTheme(_wrapUpTheme.id, isPro)
+            ? WrapUpThemeStyle.classicCream
+            : _wrapUpTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Shareable Wrap-Up',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            TextButton.icon(
+              icon: const Icon(Icons.ios_share, size: 18),
+              label: const Text('Export 3× PNG'),
+              onPressed: () => WrapUpExporter.exportAndShare(
+                repaintBoundaryKey: _wrapUpExportKey,
+                periodLabel: periodLabel,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            ChoiceChip(
+              label: const Text('This Month'),
+              selected: !_isYearlyWrapUp,
+              onSelected: (_) => setState(() => _isYearlyWrapUp = false),
+            ),
+            ChoiceChip(
+              label: Text('${now.year}'),
+              selected: _isYearlyWrapUp,
+              onSelected: (_) => setState(() => _isYearlyWrapUp = true),
+            ),
+            for (final ratio in WrapUpAspectRatio.values)
+              ChoiceChip(
+                label: Text(ratio.label),
+                selected: _wrapUpRatio == ratio,
+                onSelected: (_) => setState(() => _wrapUpRatio = ratio),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: WrapUpThemeStyle.values.map((style) {
+            final locked =
+                ProFeatureGate.requiresProForWrapUpTheme(style.id, isPro);
+            return ChoiceChip(
+              avatar: locked
+                  ? const Icon(Icons.lock, size: 14, color: Colors.amber)
+                  : null,
+              label: Text(style.label),
+              selected: effectiveTheme == style,
+              onSelected: (_) {
+                if (locked) {
+                  ProPaywallSheet.show(
+                      context, 'Wrap-Up Theme "${style.label}"');
+                } else {
+                  setState(() => _wrapUpTheme = style);
+                }
+              },
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 12),
+        RepaintBoundary(
+          key: _wrapUpExportKey,
+          child: MonthlyWrapUpCard(
+            periodLabel: periodLabel,
+            finishedBooks: finishedInPeriod,
+            totalPagesRead: totalPages,
+            totalMinutesRead: totalMinutes,
+            currentStreak: currentStreak,
+            themeStyle: effectiveTheme,
+            aspectRatio: _wrapUpRatio,
+          ),
+        ),
+      ],
     );
   }
 }

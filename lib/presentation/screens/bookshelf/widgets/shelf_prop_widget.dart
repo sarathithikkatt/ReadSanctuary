@@ -24,7 +24,10 @@ class ShelfPropWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     Widget content;
     if (propAssetId == 'gap') {
-      content = SizedBox(width: customWidth ?? 28.0);
+      content = SizedBox(
+        width: customWidth ?? 28.0,
+        height: 48.0,
+      );
     } else {
       // 1. Built-in asset props
       final propConfig = _propMetadata[propAssetId];
@@ -32,6 +35,7 @@ class ShelfPropWidget extends StatelessWidget {
         content = _buildImageProp(
           assetPath: propConfig.assetPath,
           height: propConfig.height,
+          width: propConfig.width,
           semanticLabel: propConfig.label,
           fallbackWidget: propConfig.fallbackBuilder(context),
         );
@@ -57,16 +61,47 @@ class ShelfPropWidget extends StatelessWidget {
       }
     }
 
-    if (onTap != null || onLongPress != null) {
-      return GestureDetector(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        behavior: HitTestBehavior.opaque,
-        child: content,
-      );
-    }
+    final semanticLabel = _resolveSemanticLabel();
+    final semanticHint = (onTap != null || onLongPress != null)
+        ? 'Shelf decoration. Double tap or long press to customize or remove.'
+        : 'Decorative shelf prop.';
 
-    return content;
+    final interactiveOrVisual = (onTap != null || onLongPress != null)
+        ? GestureDetector(
+            onTap: onTap,
+            onLongPress: onLongPress,
+            behavior: HitTestBehavior.opaque,
+            child: ExcludeSemantics(child: content),
+          )
+        : ExcludeSemantics(child: content);
+
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel,
+      hint: semanticHint,
+      child: interactiveOrVisual,
+    );
+  }
+
+  String _resolveSemanticLabel() {
+    if (propAssetId == 'gap') {
+      return 'Shelf spacer';
+    }
+    final imageProp = _propMetadata[propAssetId];
+    if (imageProp != null) {
+      return imageProp.label;
+    }
+    final vectorProp = _vectorPropMetadata[propAssetId];
+    if (vectorProp != null) {
+      return vectorProp.label;
+    }
+    if (propAssetId.startsWith('custom_prop_')) {
+      final cleanId = propAssetId.replaceFirst('custom_prop_', '');
+      final customItem = CustomPropsNotifier.getCached(cleanId);
+      return customItem?.name ?? 'Custom shelf decoration';
+    }
+    return 'Shelf decoration';
   }
 
   Widget _buildCustomUserProp(BuildContext context) {
@@ -80,6 +115,7 @@ class ShelfPropWidget extends StatelessWidget {
     final relativePath = customItem?.relativeImagePath ??
         (cleanId.contains('props/') ? cleanId : 'props/$cleanId.png');
     final propHeight = customItem?.height ?? 80.0;
+    final propWidth = propHeight * 0.85;
     final propLabel = customItem?.name ?? 'Custom Prop';
 
     final syncPath = ImageStorageHelper.resolvePathSync(relativePath);
@@ -89,8 +125,10 @@ class ShelfPropWidget extends StatelessWidget {
         return _buildFileProp(
           file: file,
           height: propHeight,
+          width: propWidth,
           semanticLabel: propLabel,
-          fallbackWidget: _fallbackIcon(Icons.palette, Colors.amber.shade800),
+          fallbackWidget: _fallbackIcon(Icons.palette, Colors.amber.shade800,
+              width: propWidth, height: propHeight),
         );
       }
     }
@@ -105,12 +143,15 @@ class ShelfPropWidget extends StatelessWidget {
             return _buildFileProp(
               file: file,
               height: propHeight,
+              width: propWidth,
               semanticLabel: propLabel,
-              fallbackWidget: _fallbackIcon(Icons.palette, Colors.amber.shade800),
+              fallbackWidget: _fallbackIcon(Icons.palette, Colors.amber.shade800,
+                  width: propWidth, height: propHeight),
             );
           }
         }
-        return _fallbackIcon(Icons.palette_outlined, Colors.amber.shade700);
+        return _fallbackIcon(Icons.palette_outlined, Colors.amber.shade700,
+            width: propWidth, height: propHeight);
       },
     );
   }
@@ -118,10 +159,12 @@ class ShelfPropWidget extends StatelessWidget {
   Widget _buildImageProp({
     required String assetPath,
     required double height,
+    required double width,
     required String semanticLabel,
     required Widget fallbackWidget,
   }) {
     return Container(
+      width: width,
       height: height,
       margin: const EdgeInsets.symmetric(horizontal: 6.0),
       child: Stack(
@@ -132,7 +175,7 @@ class ShelfPropWidget extends StatelessWidget {
           Positioned(
             bottom: 0,
             child: Container(
-              width: height * 0.55,
+              width: width * 0.8,
               height: 4.0,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(3.0),
@@ -150,10 +193,17 @@ class ShelfPropWidget extends StatelessWidget {
           // High-resolution prop asset with smooth scaling
           Image.asset(
             assetPath,
+            width: width,
             height: height,
             fit: BoxFit.contain,
             semanticLabel: semanticLabel,
             filterQuality: FilterQuality.medium,
+            frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+              if (wasSynchronouslyLoaded || frame != null) {
+                return child;
+              }
+              return fallbackWidget;
+            },
             errorBuilder: (context, error, stackTrace) => fallbackWidget,
           ),
         ],
@@ -164,10 +214,12 @@ class ShelfPropWidget extends StatelessWidget {
   Widget _buildFileProp({
     required File file,
     required double height,
+    required double width,
     required String semanticLabel,
     required Widget fallbackWidget,
   }) {
     return Container(
+      width: width,
       height: height,
       margin: const EdgeInsets.symmetric(horizontal: 6.0),
       child: Stack(
@@ -178,7 +230,7 @@ class ShelfPropWidget extends StatelessWidget {
           Positioned(
             bottom: 0,
             child: Container(
-              width: height * 0.55,
+              width: width * 0.8,
               height: 4.0,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(3.0),
@@ -196,6 +248,7 @@ class ShelfPropWidget extends StatelessWidget {
           // High-resolution custom prop image with smooth scaling
           Image.file(
             file,
+            width: width,
             height: height,
             fit: BoxFit.contain,
             semanticLabel: semanticLabel,
@@ -280,48 +333,61 @@ class ShelfPropWidget extends StatelessWidget {
     'plant_monstera': _PropDef(
       assetPath: 'assets/images/props/plant_monstera.png',
       height: 125.0,
+      width: 110.0,
       label: 'Potted Monstera Deliciosa',
-      fallbackBuilder: (_) => _fallbackIcon(Icons.eco, Colors.green.shade800),
+      fallbackBuilder: (_) => _fallbackIcon(Icons.eco, Colors.green.shade800,
+          width: 110.0, height: 125.0),
     ),
     'plant_succulent': _PropDef(
       assetPath: 'assets/images/props/plant_succulent.png',
       height: 75.0,
+      width: 54.0,
       label: 'Potted Succulent',
-      fallbackBuilder: (_) => _fallbackIcon(Icons.spa, Colors.teal.shade700),
+      fallbackBuilder: (_) => _fallbackIcon(Icons.spa, Colors.teal.shade700,
+          width: 54.0, height: 75.0),
     ),
     'candle_amber': _PropDef(
       assetPath: 'assets/images/props/candle_amber.png',
       height: 70.0,
+      width: 47.0,
       label: 'Amber Scented Candle',
-      fallbackBuilder: (_) =>
-          _fallbackIcon(Icons.local_fire_department, Colors.amber.shade800),
+      fallbackBuilder: (_) => _fallbackIcon(
+          Icons.local_fire_department, Colors.amber.shade800,
+          width: 47.0, height: 70.0),
     ),
     'cup_coffee': _PropDef(
       assetPath: 'assets/images/props/cup_coffee.png',
       height: 55.0,
+      width: 50.0,
       label: 'Ceramic Coffee Mug',
-      fallbackBuilder: (_) =>
-          _fallbackIcon(Icons.coffee, Colors.brown.shade700),
+      fallbackBuilder: (_) => _fallbackIcon(Icons.coffee, Colors.brown.shade700,
+          width: 50.0, height: 55.0),
     ),
     'bookend_brass': _PropDef(
       assetPath: 'assets/images/props/bookend_brass.png',
       height: 95.0,
+      width: 106.0,
       label: 'Vintage Brass Bookend',
-      fallbackBuilder: (_) =>
-          _fallbackIcon(Icons.crop_portrait, const Color(0xFFB8860B)),
+      fallbackBuilder: (_) => _fallbackIcon(
+          Icons.crop_portrait, const Color(0xFFB8860B),
+          width: 106.0, height: 95.0),
     ),
     'cat_sleeping': _PropDef(
       assetPath: 'assets/images/props/cat_sleeping.png',
       height: 52.0,
+      width: 86.0,
       label: 'Curled Sleeping Cat',
-      fallbackBuilder: (_) => _fallbackIcon(Icons.pets, Colors.orange.shade800),
+      fallbackBuilder: (_) => _fallbackIcon(Icons.pets, Colors.orange.shade800,
+          width: 86.0, height: 52.0),
     ),
     'clock_vintage': _PropDef(
       assetPath: 'assets/images/props/clock_vintage.png',
       height: 78.0,
+      width: 60.0,
       label: 'Vintage Desk Clock',
-      fallbackBuilder: (_) =>
-          _fallbackIcon(Icons.access_time, Colors.amber.shade900),
+      fallbackBuilder: (_) => _fallbackIcon(
+          Icons.access_time, Colors.amber.shade900,
+          width: 60.0, height: 78.0),
     ),
   };
 
@@ -356,14 +422,20 @@ class ShelfPropWidget extends StatelessWidget {
     ),
   };
 
-  static Widget _fallbackIcon(IconData icon, Color color) {
+  static Widget _fallbackIcon(IconData icon, Color color,
+      {double? width, double? height}) {
     return Container(
+      width: width,
+      height: height,
       padding: const EdgeInsets.all(4.0),
       decoration: BoxDecoration(
         color: color.withOpacity(0.12),
         borderRadius: BorderRadius.circular(8.0),
       ),
-      child: Icon(icon, size: 36.0, color: color),
+      child: Center(
+        child: Icon(icon,
+            size: (height != null && height < 60) ? 24.0 : 36.0, color: color),
+      ),
     );
   }
 }
@@ -371,12 +443,14 @@ class ShelfPropWidget extends StatelessWidget {
 class _PropDef {
   final String assetPath;
   final double height;
+  final double width;
   final String label;
   final Widget Function(BuildContext) fallbackBuilder;
 
   const _PropDef({
     required this.assetPath,
     required this.height,
+    required this.width,
     required this.label,
     required this.fallbackBuilder,
   });

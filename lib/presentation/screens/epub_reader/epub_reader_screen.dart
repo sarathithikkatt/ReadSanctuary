@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' as drift;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -10,6 +11,7 @@ import '../../../core/constants/reading_statuses.dart';
 import '../../../core/utils/image_storage_helper.dart';
 import '../../../data/local/database.dart';
 import '../../../data/services/epub_service.dart';
+import 'epub_progress_helper.dart';
 
 enum EpubThemeMode {
   light(
@@ -58,7 +60,8 @@ class EpubReaderScreen extends ConsumerStatefulWidget {
   ConsumerState<EpubReaderScreen> createState() => _EpubReaderScreenState();
 }
 
-class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
+class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
+    with WidgetsBindingObserver {
   static const _uuid = Uuid();
 
   EpubBook? _epubBook;
@@ -67,6 +70,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
 
   int _currentChapterIndex = 0; // 0-based
   int _initialChapterIndex = 0;
+  int _currentParagraphIndex = 0; // 0-based within current chapter
   int _sessionStartTime = 0;
 
   double _fontSize = 17.0;
@@ -74,28 +78,101 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
   EpubThemeMode _themeMode = EpubThemeMode.sepia;
 
   late PageController _pageController;
+  final Map<int, ScrollController> _scrollControllers = {};
+  final Map<int, GlobalKey> _chapterViewportKeys = {};
+  final Map<int, Map<int, GlobalKey>> _paragraphKeys = {};
+  String? _selectedText;
+  BookDao? _cachedBookDao;
+  SessionDao? _cachedSessionDao;
 
   List<BookNote> _bookmarks = [];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _sessionStartTime = DateTime.now().millisecondsSinceEpoch;
-    // 0-indexed internally: chapter 1 in UI is index 0
-    _currentChapterIndex =
-        (widget.book.lastReadPage > 0 ? widget.book.lastReadPage - 1 : 0);
+    final restored = EpubProgressHelper.restorePosition(widget.book);
+    _currentChapterIndex = restored.chapterIndex;
     _initialChapterIndex = _currentChapterIndex;
+    _currentParagraphIndex = restored.paragraphIndex;
     _pageController = PageController(initialPage: 0);
+    try {
+      _cachedBookDao = ref.read(bookDaoProvider);
+      _cachedSessionDao = ref.read(sessionDaoProvider);
+    } catch (_) {}
 
     _loadPreferences();
     _loadEpub();
     _loadBookmarks();
   }
 
+  ScrollController _controllerForChapter(int chapterIdx) {
+    return _scrollControllers.putIfAbsent(chapterIdx, () => ScrollController());
+  }
+
+  GlobalKey _viewportKeyForChapter(int chapterIdx) {
+    return _chapterViewportKeys.putIfAbsent(chapterIdx, () => GlobalKey());
+  }
+
+  GlobalKey _paragraphKey(int chapterIdx, int paragraphIdx) {
+    final map = _paragraphKeys.putIfAbsent(chapterIdx, () => {});
+    return map.putIfAbsent(paragraphIdx, () => GlobalKey());
+  }
+
+  void _updateTopVisibleParagraph(int chapterIdx) {
+    if (chapterIdx != _currentChapterIndex) return;
+    final keys = _paragraphKeys[chapterIdx];
+    if (keys == null || keys.isEmpty) return;
+
+    double viewportTopY = 0.0;
+    final vpCtx = _chapterViewportKeys[chapterIdx]?.currentContext;
+    if (vpCtx != null) {
+      final ro = vpCtx.findRenderObject();
+      if (ro is RenderBox && ro.hasSize) {
+        viewportTopY = ro.localToGlobal(Offset.zero).dy;
+      }
+    }
+
+    final topIdx = EpubProgressHelper.computeTopVisibleParagraphIndex(
+      paragraphKeys: keys,
+      viewportTopY: viewportTopY,
+      fallbackIndex: _currentParagraphIndex,
+    );
+    _currentParagraphIndex = topIdx;
+  }
+
+  BookDao get _bookDao => _cachedBookDao ??= ref.read<BookDao>(bookDaoProvider);
+  SessionDao get _sessionDao =>
+      _cachedSessionDao ??= ref.read<SessionDao>(sessionDaoProvider);
+
+  Future<void> _persistCurrentPosition() async {
+    if (_epubBook == null) return;
+    final bookDao = _cachedBookDao;
+    if (bookDao == null) return;
+    try {
+      await EpubProgressHelper.persistPosition(
+        bookDao,
+        bookId: widget.book.id,
+        chapterIndex: _currentChapterIndex,
+        paragraphIndex: _currentParagraphIndex,
+      );
+    } catch (_) {}
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(_persistCurrentPosition());
+    }
+  }
+
   Future<void> _loadBookmarks() async {
     try {
-      final sessionDao = ref.read(sessionDaoProvider);
-      final bms = await sessionDao.getBookmarksForBook(widget.book.id);
+      final bms = await _sessionDao.getBookmarksForBook(widget.book.id);
       if (mounted) {
         setState(() {
           _bookmarks = bms;
@@ -106,8 +183,13 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_persistCurrentPosition());
     _recordReadingSession();
     _pageController.dispose();
+    for (final ctrl in _scrollControllers.values) {
+      ctrl.dispose();
+    }
     super.dispose();
   }
 
@@ -165,6 +247,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
       // Ensure chapter index is within bounds
       if (_currentChapterIndex >= book.chapters.length) {
         _currentChapterIndex = 0;
+        _currentParagraphIndex = 0;
       }
 
       setState(() {
@@ -172,14 +255,16 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
         _isLoading = false;
       });
 
-      // Jump to last read chapter if needed
-      if (_currentChapterIndex > 0) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_pageController.hasClients) {
-            _pageController.jumpToPage(_currentChapterIndex);
-          }
-        });
-      }
+      // Jump to last read chapter and restore paragraph scroll offset if needed
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_currentChapterIndex > 0 && _pageController.hasClients) {
+          _pageController.jumpToPage(_currentChapterIndex);
+        }
+        if (_currentParagraphIndex > 0) {
+          _restoreParagraphScroll(_currentChapterIndex, _currentParagraphIndex);
+        }
+      });
 
       // Automatically update status to reading if it was TBR
       if (widget.book.status == ReadingStatus.tbr.id) {
@@ -203,6 +288,56 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
     }
   }
 
+  void _restoreParagraphScroll(int chapterIdx, int targetParagraphIdx) {
+    final chapter = _epubBook?.chapters[chapterIdx];
+    if (chapter == null || chapter.paragraphs.isEmpty) return;
+    final clampedIdx = targetParagraphIdx.clamp(0, chapter.paragraphs.length - 1);
+    final ctrl = _controllerForChapter(chapterIdx);
+    if (!ctrl.hasClients) return;
+
+    final keyCtx = _paragraphKeys[chapterIdx]?[clampedIdx]?.currentContext;
+    if (keyCtx != null) {
+      Scrollable.ensureVisible(keyCtx, alignment: 0.0, duration: Duration.zero);
+      return;
+    }
+
+    final maxExtent = ctrl.position.maxScrollExtent;
+    if (maxExtent <= 0) return;
+    final estimated = (clampedIdx / chapter.paragraphs.length) * maxExtent;
+    ctrl.jumpTo(estimated.clamp(0.0, maxExtent));
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final retryCtx = _paragraphKeys[chapterIdx]?[clampedIdx]?.currentContext;
+      if (retryCtx != null) {
+        Scrollable.ensureVisible(retryCtx, alignment: 0.0, duration: Duration.zero);
+      }
+    });
+  }
+
+  Future<void> _saveSelectedQuote(String quoteText, int chapterNumber) async {
+    final clean = quoteText.trim();
+    if (clean.isEmpty) return;
+    await _bookDao.insertBookNote(
+      BookNotesCompanion.insert(
+        id: _uuid.v4(),
+        bookId: widget.book.id,
+        noteType: 'quote',
+        content: clean,
+        pageNumber: drift.Value(chapterNumber),
+        createdAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Quote saved from Chapter $chapterNumber! ✨'),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   Future<void> _recordReadingSession() async {
     final durationSeconds =
         ((DateTime.now().millisecondsSinceEpoch - _sessionStartTime) / 1000)
@@ -214,8 +349,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
     // Only record if reader was open for at least 5 seconds
     if (durationSeconds >= 5) {
       try {
-        final sessionDao = ref.read(sessionDaoProvider);
-        await sessionDao.insertSession(
+        await _sessionDao.insertSession(
           ReadingSessionsCompanion.insert(
             id: _uuid.v4(),
             bookId: widget.book.id,
@@ -226,14 +360,15 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
           ),
         );
 
-        final bookDao = ref.read(bookDaoProvider);
         final totalChapters = _epubBook?.chapters.length ?? 1;
         final isFinished = endCh1 >= totalChapters;
         final now = DateTime.now().millisecondsSinceEpoch;
 
-        await bookDao.updateBook(
+        await _bookDao.updateBook(
           widget.book.copyWith(
             lastReadPage: endCh1,
+            lastReadParagraphIndex: drift.Value(_currentParagraphIndex),
+            lastReadAt: drift.Value(now),
             status: isFinished ? ReadingStatus.finished.id : widget.book.status,
             finishedAt: isFinished
                 ? drift.Value(widget.book.finishedAt ?? now)
@@ -247,22 +382,29 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
 
   TextStyle _getTextStyle() {
     String? family;
+    List<String>? fallback;
+    final useAndroidFonts = defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.linux;
     switch (_fontFamily) {
       case 'Monospace':
-        family = 'Courier';
+        family = useAndroidFonts ? 'monospace' : 'Courier';
+        fallback = const ['monospace', 'Roboto'];
         break;
       case 'Sans':
         family = null; // System sans-serif default
+        fallback = const ['Roboto'];
         break;
       case 'Serif':
       default:
-        family = 'Georgia';
+        family = useAndroidFonts ? 'serif' : 'Georgia';
+        fallback = const ['serif', 'Roboto'];
         break;
     }
 
     return TextStyle(
       fontSize: _fontSize,
       fontFamily: family,
+      fontFamilyFallback: fallback,
       height: 1.65,
       color: _themeMode.textColor,
       letterSpacing: 0.2,
@@ -824,68 +966,115 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen> {
         controller: _pageController,
         itemCount: totalChapters,
         onPageChanged: (index) async {
-          setState(() => _currentChapterIndex = index);
-          final bookDao = ref.read(bookDaoProvider);
-          await bookDao.updateBookLastReadPage(widget.book.id, index + 1);
+          setState(() {
+            _currentChapterIndex = index;
+            _currentParagraphIndex = 0;
+          });
+          await _bookDao.updateBookEpubProgress(
+            widget.book.id,
+            chapterNumber: index + 1,
+            paragraphIndex: 0,
+          );
         },
         itemBuilder: (context, chapterIdx) {
           final chapter = _epubBook!.chapters[chapterIdx];
-
           final paragraphs = chapter.paragraphs;
+          final scrollController = _controllerForChapter(chapterIdx);
+          final viewportKey = _viewportKeyForChapter(chapterIdx);
 
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
-            itemCount: paragraphs.length + 2,
-            itemBuilder: (context, index) {
-              if (index == 0) {
-                // Chapter Heading
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24.0),
-                    child: Text(
-                      chapter.title,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: _fontSize + 5,
-                        fontWeight: FontWeight.bold,
-                        fontFamily: _getTextStyle().fontFamily,
-                        color: _themeMode.textColor,
-                      ),
-                    ),
+          return NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification.metrics.axis == Axis.vertical) {
+                _updateTopVisibleParagraph(chapterIdx);
+              }
+              return false;
+            },
+            child: SelectionArea(
+              onSelectionChanged: (content) {
+                _selectedText = content?.plainText;
+              },
+              contextMenuBuilder: (context, selectableRegionState) {
+                final items = List<ContextMenuButtonItem>.from(
+                  selectableRegionState.contextMenuButtonItems,
+                );
+                items.insert(
+                  0,
+                  ContextMenuButtonItem(
+                    label: 'Save Quote',
+                    onPressed: () {
+                      final quote = _selectedText?.trim() ?? '';
+                      selectableRegionState.hideToolbar();
+                      if (quote.isNotEmpty) {
+                        unawaited(_saveSelectedQuote(quote, chapterIdx + 1));
+                      }
+                    },
                   ),
                 );
-              }
-              if (index == paragraphs.length + 1) {
-                // Chapter Footer
-                return Column(
-                  children: [
-                    const SizedBox(height: 36),
-                    Center(
-                      child: Text(
-                        '— End of Chapter ${chapterIdx + 1} —',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontStyle: FontStyle.italic,
-                          color: _themeMode.textColor.withOpacity(0.5),
+                return AdaptiveTextSelectionToolbar.buttonItems(
+                  anchors: selectableRegionState.contextMenuAnchors,
+                  buttonItems: items,
+                );
+              },
+              child: ListView.builder(
+                key: viewportKey,
+                controller: scrollController,
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+                itemCount: paragraphs.length + 2,
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    // Chapter Heading
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24.0),
+                        child: Text(
+                          chapter.title,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: _fontSize + 5,
+                            fontWeight: FontWeight.bold,
+                            fontFamily: _getTextStyle().fontFamily,
+                            fontFamilyFallback: _getTextStyle().fontFamilyFallback,
+                            color: _themeMode.textColor,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 48),
-                  ],
-                );
-              }
+                    );
+                  }
+                  if (index == paragraphs.length + 1) {
+                    // Chapter Footer
+                    return Column(
+                      children: [
+                        const SizedBox(height: 36),
+                        Center(
+                          child: Text(
+                            '— End of Chapter ${chapterIdx + 1} —',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontStyle: FontStyle.italic,
+                              color: _themeMode.textColor.withOpacity(0.5),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 48),
+                      ],
+                    );
+                  }
 
-              // Individual Paragraph
-              final p = paragraphs[index - 1];
-              return Padding(
-                padding: EdgeInsets.only(bottom: _fontSize * 0.75),
-                child: Text(
-                  p,
-                  textAlign: TextAlign.justify,
-                  style: _getTextStyle(),
-                ),
-              );
-            },
+                  // Individual Paragraph
+                  final paragraphIdx = index - 1;
+                  final p = paragraphs[paragraphIdx];
+                  return Padding(
+                    key: _paragraphKey(chapterIdx, paragraphIdx),
+                    padding: EdgeInsets.only(bottom: _fontSize * 0.75),
+                    child: Text(
+                      p,
+                      textAlign: TextAlign.justify,
+                      style: _getTextStyle(),
+                    ),
+                  );
+                },
+              ),
+            ),
           );
         },
       ),

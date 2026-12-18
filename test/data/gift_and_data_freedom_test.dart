@@ -1,8 +1,10 @@
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:readsanctuary/core/utils/streak_calculator.dart';
 import 'package:readsanctuary/data/local/database.dart';
 import 'package:readsanctuary/data/services/csv_import_service.dart';
+import 'package:readsanctuary/data/services/offline_voucher_verifier.dart';
 import 'package:readsanctuary/data/services/revenuecat_service.dart';
 
 void main() {
@@ -12,49 +14,53 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('Pro Monetization & Offline Gift Code Tests', () {
-    test('Redeeming curated gift code unlocks Pro and persists entitlement', () async {
-      final notifier = ProUserNotifier();
+  group('Pro Monetization & Ed25519 Offline Voucher Tests', () {
+    test('Redeeming signed Ed25519 voucher unlocks Pro and persists entitlement', () async {
+      final algo = Ed25519();
+      final keyPair = await algo.newKeyPair();
+      final pubKey = await keyPair.extractPublicKey();
+      final verifier = OfflineVoucherVerifier(publicKeyBytes: pubKey.bytes);
+      final token = await OfflineVoucherVerifier.signPayload(
+        const VoucherPayload(id: 'gift-ed25519-01', tier: 'pro'),
+        keyPair,
+      );
+
+      final notifier = ProUserNotifier(voucherVerifier: verifier);
       expect(notifier.state, isFalse);
 
-      final success = await notifier.redeemGiftCode('GIFT-SHELFCRAFT');
+      final success = await notifier.redeemGiftCode(token);
       expect(success, isTrue);
       expect(notifier.state, isTrue);
-      expect(notifier.unlockSource, equals('gift_code'));
-      expect(notifier.redeemedCode, equals('GIFT-SHELFCRAFT'));
+      expect(notifier.unlockSource, equals('ed25519_voucher'));
+      expect(notifier.redeemedCode, equals('gift-ed25519-01'));
 
       // Verify persistence by instantiating a new notifier
-      final restoredNotifier = ProUserNotifier();
-      // Allow async load to complete
+      final restoredNotifier = ProUserNotifier(voucherVerifier: verifier);
       await Future.delayed(const Duration(milliseconds: 50));
       expect(restoredNotifier.state, isTrue);
     });
 
-    test('Redeeming pattern-based gift code (GIFT-XXXXX) unlocks Pro', () async {
+    test('Legacy hardcoded promo prefixes and invalid codes are rejected', () async {
       final notifier = ProUserNotifier();
-      final success = await notifier.redeemGiftCode('GIFT-FRIEND-2026');
-      expect(success, isTrue);
-      expect(notifier.state, isTrue);
-    });
-
-    test('Redeeming creator passkey unlocks Pro with creator source', () async {
-      final notifier = ProUserNotifier();
-      final success = await notifier.redeemGiftCode('SHELFCRAFT-CREATOR');
-      expect(success, isTrue);
-      expect(notifier.state, isTrue);
-      expect(notifier.unlockSource, equals('creator_passkey'));
-    });
-
-    test('Invalid gift code is rejected without modifying state', () async {
-      final notifier = ProUserNotifier();
-      final success = await notifier.redeemGiftCode('INVALID_PROMO');
-      expect(success, isFalse);
+      expect(await notifier.redeemGiftCode('GIFT-SHELFCRAFT'), isFalse);
+      expect(await notifier.redeemGiftCode('GIFT-FRIEND-2026'), isFalse);
+      expect(await notifier.redeemGiftCode('SHELFCRAFT-CREATOR'), isFalse);
+      expect(await notifier.redeemGiftCode('INVALID_PROMO'), isFalse);
       expect(notifier.state, isFalse);
     });
 
     test('Resetting Pro status clears SharedPreferences and sets state false', () async {
-      final notifier = ProUserNotifier();
-      await notifier.redeemGiftCode('BOOKWORM-PRO');
+      final algo = Ed25519();
+      final keyPair = await algo.newKeyPair();
+      final pubKey = await keyPair.extractPublicKey();
+      final verifier = OfflineVoucherVerifier(publicKeyBytes: pubKey.bytes);
+      final token = await OfflineVoucherVerifier.signPayload(
+        const VoucherPayload(id: 'gift-reset-test', tier: 'pro'),
+        keyPair,
+      );
+
+      final notifier = ProUserNotifier(voucherVerifier: verifier);
+      await notifier.redeemGiftCode(token);
       expect(notifier.state, isTrue);
 
       await notifier.resetProStatus();

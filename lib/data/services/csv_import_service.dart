@@ -7,13 +7,41 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/utils/formatters.dart';
 import '../local/database.dart';
+import '../local/duplicate_detector.dart';
 import '../../core/utils/color_extractor.dart';
+
+/// Strategy for handling duplicate books during CSV import.
+enum CsvDuplicateStrategy {
+  /// Skip rows that match an existing book (by ISBN-13 or normalized title+author).
+  skip,
+
+  /// Keep all rows in `books` while recording matches in `duplicateMatches` and `warnings`.
+  flag,
+
+  /// Insert all rows without filtering or flagging.
+  allow,
+}
+
+/// Describes a duplicate candidate discovered during CSV import.
+class CsvDuplicateMatch {
+  final BooksCompanion candidate;
+  final Book? existingBook;
+  final String reason;
+
+  const CsvDuplicateMatch({
+    required this.candidate,
+    this.existingBook,
+    required this.reason,
+  });
+}
 
 class CsvImportResult {
   final List<BooksCompanion> books;
   final int totalRows;
   final int successCount;
   final int errorCount;
+  final int duplicateCount;
+  final List<CsvDuplicateMatch> duplicateMatches;
   final List<String> warnings;
 
   const CsvImportResult({
@@ -21,6 +49,8 @@ class CsvImportResult {
     required this.totalRows,
     required this.successCount,
     required this.errorCount,
+    this.duplicateCount = 0,
+    this.duplicateMatches = const [],
     this.warnings = const [],
   });
 }
@@ -526,6 +556,92 @@ class CsvImportService {
 
     const converter = ListToCsvConverter(eol: '\n');
     return converter.convert(rows);
+  }
+
+  /// Parses [csvContent] and runs duplicate detection against [bookDao].
+  Future<CsvImportResult> parseAndDeduplicateCsv(
+    String csvContent, {
+    required BookDao bookDao,
+    CsvDuplicateStrategy strategy = CsvDuplicateStrategy.skip,
+  }) async {
+    final parsed = parseCsv(csvContent);
+    if (strategy == CsvDuplicateStrategy.allow || parsed.books.isEmpty) {
+      return parsed;
+    }
+    final existingBooks = await bookDao.getAllBooks(includeDeleted: false);
+    return deduplicateImport(parsed, existingBooks, strategy: strategy);
+  }
+
+  /// Filters or flags duplicates inside [parsed] against [existingBooks] and prior rows in the batch.
+  CsvImportResult deduplicateImport(
+    CsvImportResult parsed,
+    List<Book> existingBooks, {
+    CsvDuplicateStrategy strategy = CsvDuplicateStrategy.skip,
+  }) {
+    if (strategy == CsvDuplicateStrategy.allow || parsed.books.isEmpty) {
+      return parsed;
+    }
+
+    final accepted = <BooksCompanion>[];
+    final duplicates = <CsvDuplicateMatch>[];
+    final warnings = List<String>.from(parsed.warnings);
+    final pool = List<Book>.from(existingBooks);
+
+    for (final candidate in parsed.books) {
+      final title = candidate.title.value;
+      final authors = Formatters.parseAuthors(candidate.authors.value);
+      final isbn = candidate.isbn13.present ? candidate.isbn13.value : null;
+
+      final match = BookDuplicateDetector.findMatch(
+        existingBooks: pool,
+        isbn: isbn,
+        title: title,
+        authors: authors,
+      );
+
+      if (match != null) {
+        duplicates.add(
+          CsvDuplicateMatch(
+            candidate: candidate,
+            existingBook: match.book,
+            reason: match.reason,
+          ),
+        );
+        warnings.add('Duplicate detected ($title): ${match.reason}');
+        if (strategy == CsvDuplicateStrategy.flag) {
+          accepted.add(candidate);
+        }
+      } else {
+        accepted.add(candidate);
+        // Track accepted row in pool to catch duplicates within the same CSV file
+        pool.add(
+          Book(
+            id: candidate.id.value,
+            isbn13: isbn,
+            title: title,
+            authors: candidate.authors.value,
+            pageCount: candidate.pageCount.present ? candidate.pageCount.value : 250,
+            format: candidate.format.present ? candidate.format.value : 'paperback',
+            status: candidate.status.value,
+            lastReadPage: 1,
+            spineColorHex: candidate.spineColorHex.value,
+            spineTextHex: candidate.spineTextHex.value,
+            createdAt: candidate.createdAt.value,
+            updatedAt: candidate.updatedAt.value,
+          ),
+        );
+      }
+    }
+
+    return CsvImportResult(
+      books: accepted,
+      totalRows: parsed.totalRows,
+      successCount: accepted.length,
+      errorCount: parsed.errorCount,
+      duplicateCount: duplicates.length,
+      duplicateMatches: duplicates,
+      warnings: warnings,
+    );
   }
 }
 

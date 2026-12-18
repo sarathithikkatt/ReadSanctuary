@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/utils/formatters.dart';
 import '../../../data/local/daos/shelf_dao.dart';
 import '../../screens/bookshelf/widgets/book_cover_tilt_widget.dart';
 import '../../screens/bookshelf/widgets/book_spine_25d_widget.dart';
@@ -31,7 +32,10 @@ class ShelfHomeWidgetView extends StatelessWidget {
     final woodTheme = ShelfWoodTheme.fromId(woodThemeId);
     final wallTheme = ShelfWallTheme.fromId(wallThemeId);
 
-    final displayableItems = items
+    final sortedItems = List<ShelfItemWithBook>.from(items)
+      ..sort((a, b) => a.item.positionIndex.compareTo(b.item.positionIndex));
+
+    final displayableItems = sortedItems
         .where((entry) =>
             entry.item.itemType == 'prop' ||
             entry.item.itemType == 'gap' ||
@@ -225,22 +229,26 @@ class ShelfHomeWidgetView extends StatelessWidget {
           propAssetId: 'gap',
         ));
       } else if (book != null) {
+        final authorsList = Formatters.parseAuthors(book.authors);
         if (item.displayMode == 'spine') {
           widgets.add(BookSpine25DWidget(
             key: ValueKey(item.id),
             id: book.id,
             title: book.title,
+            authors: authorsList,
             pageCount: book.pageCount,
             format: book.format,
             spineColorHex: book.spineColorHex,
             spineTextHex: book.spineTextHex,
             customSpineAbsolutePath: book.customSpinePath,
+            coverPath: book.coverPath,
           ));
         } else {
           widgets.add(BookCoverTiltWidget(
             key: ValueKey(item.id),
             id: book.id,
             title: book.title,
+            authors: authorsList,
             coverUrl: book.coverPath,
             spineColorHex: book.spineColorHex,
             spineTextHex: book.spineTextHex,

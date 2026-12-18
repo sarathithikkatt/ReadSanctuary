@@ -98,6 +98,8 @@ class ShelfWidgetService {
       await HomeWidget.updateWidget(
         name: androidWidgetName,
         androidName: androidWidgetName,
+        qualifiedAndroidName:
+            'com.readsanctuary.readsanctuary.ReadSanctuaryWidgetProvider',
         iOSName: iOSWidgetName,
       );
 

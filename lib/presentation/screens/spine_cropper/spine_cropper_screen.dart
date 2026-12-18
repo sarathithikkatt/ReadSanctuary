@@ -111,6 +111,13 @@ class _SpineCropperScreenState extends State<SpineCropperScreen> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         title: const Text('Crop Book Spine'),
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'Roboto',
+        ),
+        iconTheme: const IconThemeData(color: Colors.white),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         actions: [

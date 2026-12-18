@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/utils/formatters.dart';
 import '../../data/local/database.dart';
 import 'library_filter_provider.dart';
 
@@ -56,8 +57,20 @@ final filteredBooksProvider = StreamProvider<List<Book>>((ref) {
           cmp = a.authors.toLowerCase().compareTo(b.authors.toLowerCase());
           break;
         case LibrarySortField.progress:
-          final aProg = a.pageCount > 0 ? a.lastReadPage / a.pageCount : 0.0;
-          final bProg = b.pageCount > 0 ? b.lastReadPage / b.pageCount : 0.0;
+          final aProg = Formatters.bookProgress(
+            format: a.format,
+            lastReadPage: a.lastReadPage,
+            pageCount: a.pageCount,
+            listenedDurationMinutes: a.listenedDurationMinutes,
+            totalDurationMinutes: a.totalDurationMinutes,
+          );
+          final bProg = Formatters.bookProgress(
+            format: b.format,
+            lastReadPage: b.lastReadPage,
+            pageCount: b.pageCount,
+            listenedDurationMinutes: b.listenedDurationMinutes,
+            totalDurationMinutes: b.totalDurationMinutes,
+          );
           cmp = aProg.compareTo(bProg);
           break;
         case LibrarySortField.dateAdded:

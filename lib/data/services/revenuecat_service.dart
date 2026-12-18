@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'offline_voucher_verifier.dart';
+
 /// State notifier managing Pro subscription / lifetime unlock state,
-/// persistent SharedPreferences caching, offline gift code redemption,
+/// persistent SharedPreferences caching, Ed25519 offline voucher verification,
 /// and RevenueCat cloud entitlements.
 class ProUserNotifier extends StateNotifier<bool> {
   static const String proEntitlementId = 'pro_access';
@@ -13,27 +15,9 @@ class ProUserNotifier extends StateNotifier<bool> {
   static const String spKeyProUnlocked = 'shelfcraft_is_pro_unlocked';
   static const String spKeyProSource = 'shelfcraft_pro_unlock_source';
   static const String spKeyRedeemedCode = 'shelfcraft_pro_redeemed_code';
+  static const String spKeyVoucherExp = 'shelfcraft_pro_voucher_exp';
 
-  /// Standard curated promo/gift codes accepted offline
-  static const Set<String> validGiftCodes = {
-    'GIFT-READSANCTUARY',
-    'GIFT-SHELFCRAFT',
-    'BOOKWORM-PRO',
-    'SLOWREAD-VIP',
-    'READMORE-2026',
-    'COMMUNITY-GIFT',
-    'PRO-LIFETIME-GIFT',
-    'READSANCTUARY-VIP',
-    'SHELFCRAFT-VIP',
-  };
-
-  /// Creator master passkeys
-  static const Set<String> creatorPasskeys = {
-    'READSANCTUARY-CREATOR',
-    'SHELFCRAFT-CREATOR',
-    'CREATOR-KEY-2026',
-    'DEV-UNLOCKED',
-  };
+  final OfflineVoucherVerifier _voucherVerifier;
 
   String? _unlockSource;
   String? _redeemedCode;
@@ -41,7 +25,11 @@ class ProUserNotifier extends StateNotifier<bool> {
   String? get unlockSource => _unlockSource;
   String? get redeemedCode => _redeemedCode;
 
-  ProUserNotifier({bool initialPro = false}) : super(initialPro) {
+  ProUserNotifier({
+    bool initialPro = false,
+    OfflineVoucherVerifier? voucherVerifier,
+  })  : _voucherVerifier = voucherVerifier ?? OfflineVoucherVerifier(),
+        super(initialPro) {
     _loadSavedProStatus();
   }
 
@@ -50,64 +38,77 @@ class ProUserNotifier extends StateNotifier<bool> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final isUnlocked = prefs.getBool(spKeyProUnlocked) ?? false;
-      _unlockSource = prefs.getString(spKeyProSource);
-      _redeemedCode = prefs.getString(spKeyRedeemedCode);
+      if (!isUnlocked) return;
 
-      if (isUnlocked) {
-        state = true;
+      final savedSource = prefs.getString(spKeyProSource);
+      final savedCode = prefs.getString(spKeyRedeemedCode);
+      final expSec = prefs.getInt(spKeyVoucherExp);
+
+      if (expSec != null) {
+        final nowSec = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+        if (expSec < nowSec) {
+          await _persistProStatus(false);
+          state = false;
+          return;
+        }
       }
+
+      _unlockSource ??= savedSource;
+      _redeemedCode ??= savedCode;
+      state = true;
     } catch (_) {}
   }
 
-  /// Validates and redeems a promotional or gift voucher code.
-  /// If valid, permanently persists Pro status without requiring payment.
-  Future<bool> redeemGiftCode(String rawCode) async {
-    final cleanCode = rawCode.trim().toUpperCase();
-    if (cleanCode.isEmpty) return false;
+  /// Validates and redeems an Ed25519-signed offline voucher token (`RS1.<payload>.<sig>`).
+  /// Returns `true` and persists Pro status if valid and unexpired.
+  Future<bool> redeemGiftCode(String rawToken) async {
+    final payload = await _voucherVerifier.verify(rawToken);
+    if (payload == null) return false;
 
-    final isValidCode = validGiftCodes.contains(cleanCode) ||
-        creatorPasskeys.contains(cleanCode) ||
-        _isValidPatternCode(cleanCode);
-
-    if (isValidCode) {
-      final source = creatorPasskeys.contains(cleanCode)
-          ? 'creator_passkey'
-          : 'gift_code';
-      await _persistProStatus(true, source: source, code: cleanCode);
-      state = true;
-      return true;
-    }
-
-    return false;
+    await _persistProStatus(
+      true,
+      source: 'ed25519_voucher',
+      code: payload.id,
+      expSeconds: payload.exp,
+    );
+    state = true;
+    return true;
   }
 
-  /// Pattern-based matching for generated gift codes (e.g., 'GIFT-XXXXX', 'PRO-XXXXX')
-  bool _isValidPatternCode(String code) {
-    if ((code.startsWith('GIFT-') || code.startsWith('PRO-') || code.startsWith('VIP-')) &&
-        code.length >= 8) {
-      return true;
-    }
-    return false;
-  }
+  /// Alias for [redeemGiftCode].
+  Future<bool> redeemVoucher(String rawToken) => redeemGiftCode(rawToken);
 
   /// Persists Pro status into SharedPreferences.
-  Future<void> _persistProStatus(bool isPro,
-      {String source = 'in_app_purchase', String? code}) async {
+  Future<void> _persistProStatus(
+    bool isPro, {
+    String source = 'in_app_purchase',
+    String? code,
+    int? expSeconds,
+  }) async {
+    if (isPro) {
+      _unlockSource = source;
+      _redeemedCode = code;
+    } else {
+      _unlockSource = null;
+      _redeemedCode = null;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(spKeyProUnlocked, isPro);
       if (isPro) {
-        _unlockSource = source;
-        _redeemedCode = code;
         await prefs.setString(spKeyProSource, source);
         if (code != null) {
           await prefs.setString(spKeyRedeemedCode, code);
         }
+        if (expSeconds != null) {
+          await prefs.setInt(spKeyVoucherExp, expSeconds);
+        } else {
+          await prefs.remove(spKeyVoucherExp);
+        }
       } else {
-        _unlockSource = null;
-        _redeemedCode = null;
         await prefs.remove(spKeyProSource);
         await prefs.remove(spKeyRedeemedCode);
+        await prefs.remove(spKeyVoucherExp);
       }
     } catch (_) {}
   }
@@ -133,6 +134,10 @@ class ProUserNotifier extends StateNotifier<bool> {
       return state;
     }
   }
+
+  /// Applies a RevenueCat [CustomerInfo] update (useful both from listener and unit tests).
+  bool applyCustomerInfo(CustomerInfo customerInfo) =>
+      _updateFromCustomerInfo(customerInfo);
 
   /// Purchases a selected offering package via RevenueCat.
   Future<bool> purchasePackage(Package package) async {
@@ -162,8 +167,10 @@ class ProUserNotifier extends StateNotifier<bool> {
   }
 
   /// Debug or test override to toggle Pro status with persistence.
-  Future<void> setDebugProOverride(bool isPro,
-      {String source = 'debug_override'}) async {
+  Future<void> setDebugProOverride(
+    bool isPro, {
+    String source = 'debug_override',
+  }) async {
     await _persistProStatus(isPro, source: source);
     state = isPro;
   }
@@ -182,7 +189,7 @@ class ProUserNotifier extends StateNotifier<bool> {
       state = true;
       return true;
     }
-    // If not in RevenueCat, preserve gift code / persistent unlock if present
+    // If not in RevenueCat, preserve valid verified voucher unlock if present
     return state;
   }
 }
@@ -191,7 +198,7 @@ final isProUserProvider = StateNotifierProvider<ProUserNotifier, bool>((ref) {
   return ProUserNotifier();
 });
 
-/// Helper defining free vs Pro feature gating rules according to Section 1 of requirement.md.
+/// Helper defining non-hostile free vs Pro feature gating rules.
 class ProFeatureGate {
   /// Default background wall themes included free.
   static const freeWallThemes = {
@@ -220,6 +227,22 @@ class ProFeatureGate {
     'crystal_prism',
   };
 
+  /// Soundscape track IDs included free (Gentle Rain).
+  static const freeSoundscapes = {
+    'rain',
+  };
+
+  /// Shelf lighting overlay IDs included free (Natural Daylight / none).
+  static const freeShelfLightings = {
+    'none',
+  };
+
+  /// Wrap-Up Card theme IDs included free (Classic Cream).
+  static const freeWrapUpThemes = {
+    'classic_cream',
+    'classicCream',
+  };
+
   /// Checks if a wall background theme requires Pro membership.
   static bool requiresProForWallTheme(String wallThemeId, bool isProUser) {
     if (isProUser) return false;
@@ -229,7 +252,6 @@ class ProFeatureGate {
   /// Checks if a decorative prop requires Pro membership.
   /// All user-created custom props are 100% free!
   static bool requiresProForProp(String propId, bool isProUser) {
-    // Custom user-uploaded props are always completely free
     if (propId.startsWith('custom_') || propId.startsWith('custom:')) {
       return false;
     }
@@ -237,8 +259,26 @@ class ProFeatureGate {
     return !freeProps.contains(propId);
   }
 
+  /// Checks if an ambient reading soundscape track requires Pro membership.
+  static bool requiresProForSoundscape(String soundscapeId, bool isProUser) {
+    if (isProUser) return false;
+    return !freeSoundscapes.contains(soundscapeId);
+  }
+
+  /// Checks if a shelf lighting overlay requires Pro membership.
+  static bool requiresProForShelfLighting(String lightingId, bool isProUser) {
+    if (isProUser) return false;
+    return !freeShelfLightings.contains(lightingId);
+  }
+
+  /// Checks if a Monthly/Yearly Wrap-Up theme requires Pro membership.
+  static bool requiresProForWrapUpTheme(String themeId, bool isProUser) {
+    if (isProUser) return false;
+    return !freeWrapUpThemes.contains(themeId);
+  }
+
   /// Google Drive cloud backup is a Pro feature.
-  /// (Local .zip and CSV export/import remain 100% free for everyone).
+  /// (Local .zip, .rsbk and CSV export/import remain 100% free for everyone).
   static bool canUseGoogleDriveSync(bool isProUser) {
     return isProUser;
   }

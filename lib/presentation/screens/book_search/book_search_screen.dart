@@ -21,8 +21,13 @@ import '../pdf_reader/pdf_reader_screen.dart';
 /// download free books, upload their own PDFs, and add them directly to their shelves.
 class BookSearchScreen extends ConsumerStatefulWidget {
   final String? initialShelfId;
+  final bool initialFilterFreeOnly;
 
-  const BookSearchScreen({super.key, this.initialShelfId});
+  const BookSearchScreen({
+    super.key,
+    this.initialShelfId,
+    this.initialFilterFreeOnly = false,
+  });
 
   @override
   ConsumerState<BookSearchScreen> createState() => _BookSearchScreenState();
@@ -32,14 +37,54 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   List<BookMetadata> _results = [];
   bool _isLoading = false;
-  bool _filterFreeOnly = false;
+  late bool _filterFreeOnly;
   String? _errorMessage;
   static const _uuid = Uuid();
+
+  @override
+  void initState() {
+    super.initState();
+    _filterFreeOnly = widget.initialFilterFreeOnly;
+    if (_filterFreeOnly) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadPopularFreeBooks();
+      });
+    }
+  }
 
   @override
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadPopularFreeBooks() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final freeBookService = ref.read(freeBookServiceProvider);
+      final popular = await freeBookService.getPopularFreeBooks(limit: 25);
+
+      if (mounted) {
+        setState(() {
+          _results = popular;
+          _isLoading = false;
+          if (popular.isEmpty) {
+            _errorMessage = 'Could not load popular books. Try searching by title or author.';
+          }
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Failed to load popular books: $e';
+        });
+      }
+    }
   }
 
   Future<void> _performSearch() async {
@@ -147,18 +192,50 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
     required BookMetadata metadata,
     required String shelfId,
     String? localPdfPath,
+    String? preloadedCoverPath,
+    bool allowDuplicate = false,
   }) async {
     final bookDao = ref.read(bookDaoProvider);
     final shelfDao = ref.read(shelfDaoProvider);
     final storage = ref.read(imageStorageHelperProvider);
 
+    if (!allowDuplicate) {
+      final duplicate = await bookDao.findDuplicateBook(
+        isbn: metadata.isbn13,
+        title: metadata.title,
+        authors: metadata.authors,
+      );
+      if (duplicate != null && mounted) {
+        final addAnyway = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Duplicate Book Detected'),
+            content: Text(
+              '"${duplicate.title}" is already in your library. Add another copy anyway?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Skip'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Add Anyway'),
+              ),
+            ],
+          ),
+        );
+        if (addAnyway != true) return null;
+      }
+    }
+
     final bookId = _uuid.v4();
     final now = DateTime.now().millisecondsSinceEpoch;
     final spineColors = ColorExtractor.generateFromTitle(metadata.title);
 
-    // Save cover if available
-    String? coverPath;
-    if (metadata.coverUrl != null && metadata.coverUrl!.isNotEmpty) {
+    // Save cover if available and not already downloaded in parallel
+    String? coverPath = preloadedCoverPath;
+    if (coverPath == null && metadata.coverUrl != null && metadata.coverUrl!.isNotEmpty) {
       try {
         coverPath = await storage.downloadAndSaveCover(metadata.coverUrl!);
       } catch (_) {}
@@ -216,7 +293,13 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
 
     // Show download progress dialog
     final freeBookService = ref.read(freeBookServiceProvider);
+    final storage = ref.read(imageStorageHelperProvider);
     final tempBookId = _uuid.v4();
+
+    // Kick off cover download in parallel with the book file to eliminate sequential delays
+    final coverDownloadFuture = (metadata.coverUrl != null && metadata.coverUrl!.isNotEmpty)
+        ? storage.downloadAndSaveCover(metadata.coverUrl!).catchError((_) => '')
+        : Future<String?>.value(null);
 
     double progress = 0.0;
     StateSetter? dialogSetState;
@@ -237,7 +320,7 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
                 Text(
                   progress > 0
                       ? '${(progress * 100).toStringAsFixed(0)}%'
-                      : 'Connecting to free source...',
+                      : 'Connecting to fast mirror...',
                 ),
               ],
             ),
@@ -259,12 +342,22 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
         },
       );
 
+      // Collect the preloaded cover (running concurrently during book download)
+      String? preloadedCoverPath;
+      try {
+        final res = await coverDownloadFuture.timeout(const Duration(seconds: 3));
+        if (res != null && res.isNotEmpty) {
+          preloadedCoverPath = res;
+        }
+      } catch (_) {}
+
       if (mounted) Navigator.of(context).pop(); // dismiss loading dialog
 
       final book = await _saveBookToDatabase(
         metadata: metadata,
         shelfId: shelfId,
         localPdfPath: localPdfPath,
+        preloadedCoverPath: preloadedCoverPath,
       );
 
       if (book != null && mounted) {
@@ -455,7 +548,7 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
           children: [
             CircularProgressIndicator(),
             SizedBox(height: 16),
-            Text('Searching across Internet Archive, Gutenberg & OpenLibrary...'),
+            Text('Searching Standard Ebooks, Gutenberg, OpenLibrary & Internet Archive...'),
           ],
         ),
       );
@@ -476,17 +569,31 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
 
     if (list.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.search, size: 64, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
-            const Text(
-              'Search for any book by title, author, or keyword.\nFind free public books or upload your own PDF.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.auto_stories, size: 64, color: Colors.amber.shade700),
+              const SizedBox(height: 12),
+              const Text(
+                'Explore Free Books & Open Libraries',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Search across Standard Ebooks, Project Gutenberg, OpenLibrary, and Internet Archive, or browse popular free classics.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.grey),
+              ),
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.explore, size: 18),
+                label: const Text('Browse Popular Free Classics'),
+                onPressed: _loadPopularFreeBooks,
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -498,6 +605,7 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
       itemBuilder: (context, index) {
         final book = list[index];
         final hasFreePdf = book.freePdfUrl != null && book.freePdfUrl!.isNotEmpty;
+        final isEpub = book.freePdfUrl?.toLowerCase().contains('epub') == true;
 
         return Card(
           elevation: 2,
@@ -547,15 +655,15 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
                             color: Colors.green.shade800,
                             borderRadius: BorderRadius.circular(4),
                           ),
-                          child: const Row(
+                          child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(Icons.auto_stories,
+                              const Icon(Icons.auto_stories,
                                   size: 12, color: Colors.white),
-                              SizedBox(width: 4),
+                              const SizedBox(width: 4),
                               Text(
-                                'FREE PDF / EBOOK',
-                                style: TextStyle(
+                                isEpub ? 'FREE EPUB' : 'FREE PDF',
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
@@ -603,12 +711,26 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
                             ),
                           if (book.source != null) ...[
                             const Text(' • '),
-                            Text(
-                              book.source!,
-                              style: TextStyle(
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: book.source == 'Standard Ebooks'
+                                    ? Colors.amber.shade900.withOpacity(0.15)
+                                    : Colors.blueGrey.shade100.withOpacity(0.3),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                book.source!,
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.blueGrey.shade600,
-                                  fontStyle: FontStyle.italic),
+                                  fontWeight: book.source == 'Standard Ebooks'
+                                      ? FontWeight.w600
+                                      : FontWeight.normal,
+                                  color: book.source == 'Standard Ebooks'
+                                      ? Colors.amber.shade900
+                                      : Colors.blueGrey.shade700,
+                                ),
+                              ),
                             ),
                           ],
                         ],
@@ -619,6 +741,7 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
                       Wrap(
                         spacing: 8,
                         runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           if (hasFreePdf)
                             ElevatedButton.icon(
@@ -627,29 +750,29 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 10, vertical: 8),
-                                textStyle: const TextStyle(fontSize: 12),
+                                textStyle: const TextStyle(fontSize: 12, fontFamily: 'Roboto'),
                               ),
                               icon: const Icon(Icons.download, size: 16),
-                              label: const Text('Read Free PDF'),
+                              label: Text(isEpub ? 'Read Free EPUB' : 'Read Free PDF'),
                               onPressed: () => _handleDownloadAndRead(book),
                             ),
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 8),
-                              textStyle: const TextStyle(fontSize: 12),
+                              textStyle: const TextStyle(fontSize: 12, fontFamily: 'Roboto'),
                             ),
                             icon: const Icon(Icons.shelves, size: 16),
                             label: const Text('Add to Shelf'),
                             onPressed: () => _handleAddBookOnly(book),
                           ),
-                          TextButton.icon(
-                            style: TextButton.styleFrom(
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 6),
-                              textStyle: const TextStyle(fontSize: 11),
+                                  horizontal: 10, vertical: 8),
+                              textStyle: const TextStyle(fontSize: 12, fontFamily: 'Roboto'),
                             ),
-                            icon: const Icon(Icons.upload_file, size: 14),
+                            icon: const Icon(Icons.upload_file, size: 16),
                             label: const Text('Upload PDF'),
                             onPressed: () => _handleUploadMyPdf(book),
                           ),
