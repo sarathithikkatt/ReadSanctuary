@@ -1,0 +1,122 @@
+name: ReadSanctuary CI & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  analyze_and_test:
+    name: Analyze & Test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify Markdown documentation links
+        run: dart run tool/check_markdown_links.dart
+
+      - name: Run static analysis (fail on warnings and infos)
+        run: flutter analyze --fatal-infos --fatal-warnings lib/
+
+      - name: Run test suite with coverage
+        # Note: Ensure `test/` is tracked in git (remove `/test/` from `.gitignore` if ignored locally)
+        run: flutter test --coverage --exclude-tags integration
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lcov-coverage
+          path: coverage/lcov.info
+
+  build_android_release:
+    name: Build Android App Bundle (AAB)
+    needs: analyze_and_test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build release Android App Bundle
+        run: flutter build appbundle --release
+
+      - name: Upload Android App Bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: readsanctuary-android-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+
+  build_ios_release:
+    name: Build iOS Release Archive
+    needs: analyze_and_test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.4'
+          channel: 'stable'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Flutter iOS release config
+        run: flutter build ios --release --no-codesign --config-only
+
+      - name: Archive unsigned Runner.xcarchive
+        run: |
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath "${{ github.workspace }}/build/ios/archive/ReadSanctuary.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload iOS archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: readsanctuary-ios-xcarchive
+          path: build/ios/archive/ReadSanctuary.xcarchive

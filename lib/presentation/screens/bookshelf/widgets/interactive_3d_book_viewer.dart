@@ -268,8 +268,10 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
                           ),
                           Text(
                             '${authorsList.join(', ')} • ${widget.book.pageCount} pages (${widget.book.format.toUpperCase()})',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.75),
+                              color: Colors.white.withOpacity(0.82),
                               fontSize: 12,
                             ),
                           ),
@@ -362,12 +364,21 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
                           ),
                         ),
                       ),
-                      Transform.scale(
-                        scale: _scale,
-                        child: _build3DBookObject(
-                          width: bookWidth,
-                          height: bookHeight,
-                          thickness: bookThickness,
+                      Semantics(
+                        container: true,
+                        label: authorsList.isNotEmpty
+                            ? 'Interactive 3D view of ${widget.book.title} by ${authorsList.first}'
+                            : 'Interactive 3D view of ${widget.book.title}',
+                        hint: 'Drag to rotate 360 degrees, pinch to zoom, or double tap to reset',
+                        child: ExcludeSemantics(
+                          child: Transform.scale(
+                            scale: _scale,
+                            child: _build3DBookObject(
+                              width: bookWidth,
+                              height: bookHeight,
+                              thickness: bookThickness,
+                            ),
+                          ),
                         ),
                       ),
                       // Floating Showcase Controls (Auto-Orbit & Reset)
@@ -419,11 +430,12 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
 
               // Interaction Hint
               Padding(
-                padding: const EdgeInsets.only(bottom: 8.0),
+                padding: const EdgeInsets.only(bottom: 8.0, left: 16.0, right: 16.0),
                 child: Text(
                   'Drag to rotate 360° • Pinch to zoom • Double-tap to reset',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.55),
+                    color: Colors.white.withOpacity(0.78),
                     fontSize: 11.5,
                     letterSpacing: 0.2,
                   ),
@@ -572,33 +584,43 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
     final isActive = _getActivePresetLabel() == label;
     final primary = Theme.of(context).colorScheme.primary;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          _animateTo(x, y);
-        },
-        borderRadius: BorderRadius.circular(20.0),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 7.0),
-          decoration: BoxDecoration(
-            color: isActive ? primary : Colors.white.withOpacity(0.12),
-            borderRadius: BorderRadius.circular(20.0),
-            border: Border.all(
-              color: isActive
-                  ? primary.withOpacity(0.8)
-                  : Colors.white.withOpacity(0.22),
-              width: isActive ? 1.5 : 1.0,
+    return Semantics(
+      button: true,
+      selected: isActive,
+      label: '$label camera angle',
+      hint: 'Double tap to rotate 3D book to $label',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            HapticFeedback.lightImpact();
+            _animateTo(x, y);
+          },
+          borderRadius: BorderRadius.circular(20.0),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40.0),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 7.0),
+            decoration: BoxDecoration(
+              color: isActive ? primary : const Color(0xFF2B2F38),
+              borderRadius: BorderRadius.circular(20.0),
+              border: Border.all(
+                color: isActive
+                    ? primary.withOpacity(0.9)
+                    : Colors.white.withOpacity(0.28),
+                width: isActive ? 1.5 : 1.0,
+              ),
             ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-              letterSpacing: 0.2,
+            child: ExcludeSemantics(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+                  letterSpacing: 0.2,
+                ),
+              ),
             ),
           ),
         ),
@@ -614,43 +636,50 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
   }) {
     final primary = Theme.of(context).colorScheme.primary;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20.0),
-        child: ClipRRect(
+    return Semantics(
+      button: true,
+      label: label,
+      hint: 'Double tap to activate $label control',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(20.0),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12.0, vertical: 7.0),
-              decoration: BoxDecoration(
-                color: isActive
-                    ? primary.withOpacity(0.85)
-                    : Colors.white.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(20.0),
-                border: Border.all(
-                  color:
-                      isActive ? Colors.white38 : Colors.white.withOpacity(0.2),
-                  width: 1.0,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 16, color: Colors.white),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20.0),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12.0, vertical: 7.0),
+                decoration: BoxDecoration(
+                  color: isActive
+                      ? primary.withOpacity(0.9)
+                      : const Color(0xFF252932),
+                  borderRadius: BorderRadius.circular(20.0),
+                  border: Border.all(
+                    color:
+                        isActive ? Colors.white38 : Colors.white.withOpacity(0.24),
+                    width: 1.0,
                   ),
-                ],
+                ),
+                child: ExcludeSemantics(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 16, color: Colors.white),
+                      const SizedBox(width: 6),
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -947,13 +976,13 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
     return Transform(
       alignment: Alignment.topCenter,
       transform: Matrix4.identity()
-        ..translate(0.0, hy, ribbonZ)
+        ..translate(18.0, hy + 18.0, ribbonZ)
         ..rotateX(0.12),
       child: ClipPath(
         clipper: _RibbonClipper(),
         child: Container(
           width: 7.5,
-          height: 38.0,
+          height: 30.0,
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
@@ -1103,11 +1132,11 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
                 ),
                 // Footer
                 Text(
-                  'S H E L F C R A F T',
+                  'R E A D S A N C T U A R Y',
                   style: TextStyle(
                     color: textColor.withOpacity(0.55),
-                    fontSize: 8,
-                    letterSpacing: 2.2,
+                    fontSize: 7.5,
+                    letterSpacing: 1.2,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -1139,7 +1168,19 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
           if (_resolvedSpineAbsPath != null &&
               File(_resolvedSpineAbsPath!).existsSync())
             Image.file(File(_resolvedSpineAbsPath!), fit: BoxFit.cover)
-          else
+          else ...[
+            if (_resolvedCoverAbsPath != null &&
+                File(_resolvedCoverAbsPath!).existsSync()) ...[
+              Image.file(
+                File(_resolvedCoverAbsPath!),
+                fit: BoxFit.cover,
+                alignment: Alignment.centerLeft,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+              Container(
+                color: baseColor.withOpacity(0.72),
+              ),
+            ],
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16.0),
               child: Column(
@@ -1181,6 +1222,7 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
                 ],
               ),
             ),
+          ],
 
           // Cylindrical lighting shader overlay
           Container(
@@ -1395,7 +1437,7 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
                         widget.book.isbn13 != null &&
                                 widget.book.isbn13!.isNotEmpty
                             ? 'ISBN ${widget.book.isbn13}'
-                            : 'SHELF CRAFT',
+                            : 'READSANCTUARY',
                         style: const TextStyle(
                           color: Colors.black87,
                           fontSize: 7,

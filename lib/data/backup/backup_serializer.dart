@@ -5,8 +5,8 @@ import 'models/backup_snapshot_dto.dart';
 
 /// Serializes local SQLite database state into a versioned, portable, Gzipped JSON payload (.rsbk).
 class BackupSerializer {
-  static const int currentSchemaVersion = 1;
-  static const String currentAppVersion = '1.1.0';
+  static const int currentSchemaVersion = 2;
+  static const String currentAppVersion = '1.3.0';
 
   /// Serializes the entire database into a Gzipped byte list (.rsbk).
   Future<List<int>> serializeDatabase(
@@ -76,6 +76,11 @@ class BackupSerializer {
         'custom_spine_path': b.customSpinePath,
         'pdf_path': b.pdfPath,
         'last_read_page': b.lastReadPage,
+        'last_read_paragraph_index': b.lastReadParagraphIndex,
+        'total_duration_minutes': b.totalDurationMinutes,
+        'listened_duration_minutes': b.listenedDurationMinutes,
+        'lent_at': b.lentAt,
+        'remind_after_days': b.remindAfterDays,
         'spine_color_hex': b.spineColorHex,
         'spine_text_hex': b.spineTextHex,
         'rating': b.rating,

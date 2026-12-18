@@ -5,8 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/constants/book_formats.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/local/database.dart';
+import '../../../data/services/ambient_soundscape_service.dart';
+import '../../../data/services/revenuecat_service.dart';
+import '../../../domain/models/audiobook_progress.dart';
+import '../settings_backup/dialogs/pro_paywall_sheet.dart';
 
 /// Reading focus timer screen with background-kill resilient SharedPreferences state persistence,
 /// pages-per-minute speed calculation, and reading session database logging.
@@ -30,6 +35,7 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
 
   Timer? _periodicTimer;
   bool _isRunning = false;
+  bool _showSoundscapeMixer = false;
   int _elapsedSeconds = 0;
   late int _startPage;
   int? _sessionStartTimeMs;
@@ -135,16 +141,25 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
     _persistState();
   }
 
+  bool get _isAudiobook =>
+      widget.book.format.toLowerCase() == BookFormat.audiobook.id;
+
   Future<void> _finishSession() async {
     _periodicTimer?.cancel();
     setState(() => _isRunning = false);
 
-    final endPageController = TextEditingController(text: '${_startPage + 10}');
+    final startListenedMins = widget.book.listenedDurationMinutes ?? 0;
+    final addedMins = (_elapsedSeconds / 60).round();
+    final suggestedListened = Formatters.formatHhMm(startListenedMins + addedMins);
+
+    final endController = TextEditingController(
+      text: _isAudiobook ? suggestedListened : '${_startPage + 10}',
+    );
     final completed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('Log Reading Session'),
+        title: Text(_isAudiobook ? 'Log Listening Session' : 'Log Reading Session'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -155,12 +170,17 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
             Text('Time: ${_formatDuration(_elapsedSeconds)}'),
             const SizedBox(height: 16),
             TextField(
-              controller: endPageController,
-              keyboardType: TextInputType.number,
+              controller: endController,
+              keyboardType:
+                  _isAudiobook ? TextInputType.datetime : TextInputType.number,
               decoration: InputDecoration(
-                labelText: 'Ending Page (Started at $_startPage)',
+                labelText: _isAudiobook
+                    ? 'Listened Position (hh:mm, started at ${Formatters.formatHhMm(startListenedMins)})'
+                    : 'Ending Page (Started at $_startPage)',
                 border: const OutlineInputBorder(),
-                suffixText: '/ ${widget.book.pageCount}',
+                suffixText: _isAudiobook
+                    ? '/ ${Formatters.formatHhMm(widget.book.totalDurationMinutes ?? 0)}'
+                    : '/ ${widget.book.pageCount}',
               ),
             ),
           ],
@@ -179,13 +199,64 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
     );
 
     if (completed == true && mounted) {
-      final endPage = int.tryParse(endPageController.text) ?? _startPage;
-      final pagesRead = (endPage - _startPage).clamp(0, widget.book.pageCount);
-      final duration = _elapsedSeconds > 0 ? _elapsedSeconds : 1;
-      final speedPpm = (pagesRead / (duration / 60.0)).toStringAsFixed(1);
-
       final db = ref.read(appDatabaseProvider);
       final now = DateTime.now().millisecondsSinceEpoch;
+      final duration = _elapsedSeconds > 0 ? _elapsedSeconds : 1;
+
+      if (_isAudiobook) {
+        final parsedMins = Formatters.parseHhMm(endController.text) ??
+            (startListenedMins + addedMins);
+        final totalMins = widget.book.totalDurationMinutes ?? 0;
+        final clampedEnd = parsedMins < 0 ? 0 : parsedMins;
+
+        await db.sessionDao.insertSession(
+          ReadingSessionsCompanion.insert(
+            id: _uuid.v4(),
+            bookId: widget.book.id,
+            startTime: _sessionStartTimeMs ?? now,
+            durationSeconds: duration,
+            startPage: startListenedMins,
+            endPage: clampedEnd,
+          ),
+        );
+
+        final isFinished = totalMins > 0 && clampedEnd >= totalMins;
+        await db.bookDao.updateBook(
+          widget.book.copyWith(
+            listenedDurationMinutes: drift.Value(clampedEnd),
+            lastReadAt: drift.Value(now),
+            status: isFinished
+                ? 'finished'
+                : (widget.book.status == 'tbr' ? 'reading' : widget.book.status),
+            finishedAt: isFinished
+                ? drift.Value(widget.book.finishedAt ?? now)
+                : drift.Value(widget.book.finishedAt),
+            updatedAt: now,
+          ),
+        );
+
+        await _clearPersistedState();
+
+        if (mounted) {
+          final pct = AudiobookProgress.calculatePercent(
+            listenedDurationMinutes: clampedEnd,
+            totalDurationMinutes: totalMins,
+          );
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'Listening saved! ${Formatters.formatHhMm(clampedEnd)} / ${Formatters.formatHhMm(totalMins)} ($pct%) 🎧',
+              ),
+            ),
+          );
+          Navigator.of(context).pop(true);
+        }
+        return;
+      }
+
+      final endPage = int.tryParse(endController.text) ?? _startPage;
+      final pagesRead = (endPage - _startPage).clamp(0, widget.book.pageCount);
+      final speedPpm = (pagesRead / (duration / 60.0)).toStringAsFixed(1);
 
       // 1. Insert session
       await db.sessionDao.insertSession(
@@ -240,10 +311,24 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
   @override
   Widget build(BuildContext context) {
     final color = Color(widget.book.spineColorHex);
+    final isPro = ref.watch(isProUserProvider);
+    final soundService = ref.watch(ambientSoundscapeServiceProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Focus Reading Timer'),
+        actions: [
+          IconButton(
+            icon: Icon(
+              _showSoundscapeMixer
+                  ? Icons.music_note
+                  : Icons.music_note_outlined,
+            ),
+            tooltip: 'Ambient Soundscapes',
+            onPressed: () =>
+                setState(() => _showSoundscapeMixer = !_showSoundscapeMixer),
+          ),
+        ],
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -261,7 +346,9 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Starting from page $_startPage of ${widget.book.pageCount}',
+                _isAudiobook
+                    ? 'Listened ${Formatters.formatHhMm(widget.book.listenedDurationMinutes ?? 0)} of ${Formatters.formatHhMm(widget.book.totalDurationMinutes ?? 0)} (${AudiobookProgress.calculatePercent(listenedDurationMinutes: widget.book.listenedDurationMinutes, totalDurationMinutes: widget.book.totalDurationMinutes)}%)'
+                    : 'Starting from page $_startPage of ${widget.book.pageCount}',
                 style: TextStyle(color: Colors.grey.shade600, fontSize: 14),
               ),
               const SizedBox(height: 48),
@@ -323,6 +410,89 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
                   ],
                 ],
               ),
+              const SizedBox(height: 28),
+              OutlinedButton.icon(
+                icon: Icon(
+                  _showSoundscapeMixer
+                      ? Icons.expand_less
+                      : Icons.graphic_eq_outlined,
+                ),
+                label: Text(_showSoundscapeMixer
+                    ? 'Hide Ambient Soundscapes'
+                    : 'Ambient Soundscapes Mixer'),
+                onPressed: () => setState(
+                    () => _showSoundscapeMixer = !_showSoundscapeMixer),
+              ),
+              if (_showSoundscapeMixer) ...[
+                const SizedBox(height: 16),
+                Card(
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: Colors.black.withOpacity(0.08)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Ambient Audio Mixer',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final track in AmbientSoundscape.values) ...[
+                          Builder(builder: (context) {
+                            final locked =
+                                ProFeatureGate.requiresProForSoundscape(
+                                    track.id, isPro);
+                            final vol = soundService.volumeFor(track);
+                            return Row(
+                              children: [
+                                Icon(track.icon, size: 18),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  width: 112,
+                                  child: Text(
+                                    track.label,
+                                    style: const TextStyle(fontSize: 12.5),
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                if (locked)
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton.icon(
+                                        icon: const Icon(Icons.lock,
+                                            size: 14, color: Colors.amber),
+                                        label: const Text('Pro'),
+                                        onPressed: () => ProPaywallSheet.show(
+                                            context,
+                                            'Soundscape "${track.label}"'),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Expanded(
+                                    child: Slider(
+                                      value: vol,
+                                      onChanged: (v) async {
+                                        await soundService.setVolume(track, v);
+                                        if (mounted) setState(() {});
+                                      },
+                                    ),
+                                  ),
+                              ],
+                            );
+                          }),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

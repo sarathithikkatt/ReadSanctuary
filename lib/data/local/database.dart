@@ -30,7 +30,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -81,6 +81,13 @@ class AppDatabase extends _$AppDatabase {
                 'CREATE INDEX IF NOT EXISTS book_shelves_shelf_idx ON book_shelves (shelf_id);');
             await createFtsTableAndTriggers();
             await populateFtsFromExistingBooks();
+          }
+          if (from < 7) {
+            await m.addColumn(books, books.lastReadParagraphIndex);
+            await m.addColumn(books, books.totalDurationMinutes);
+            await m.addColumn(books, books.listenedDurationMinutes);
+            await m.addColumn(books, books.lentAt);
+            await m.addColumn(books, books.remindAfterDays);
           }
         },
         beforeOpen: (details) async {

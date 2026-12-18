@@ -211,3 +211,51 @@ class ShelfWallTheme {
     }
   }
 }
+
+/// Optional ambient shelf lighting overlays applied over [WoodenShelfRow].
+enum ShelfLightingStyle {
+  none(
+    id: 'none',
+    name: 'Natural Daylight',
+    description: 'Clean unshaded ambient light',
+    isPro: false,
+  ),
+  warmSconce(
+    id: 'warm_sconce',
+    name: 'Warm Brass Sconce',
+    description: 'Golden downward gallery wash',
+    isPro: true,
+  ),
+  fairyLights(
+    id: 'fairy_lights',
+    name: 'Cozy Fairy Lights',
+    description: 'Soft twinkling string glow along the top edge',
+    isPro: true,
+  ),
+  moonlight(
+    id: 'moonlight',
+    name: 'Evening Moonlight',
+    description: 'Cool twilight vignette across spines',
+    isPro: true,
+  );
+
+  final String id;
+  final String name;
+  final String description;
+  final bool isPro;
+
+  const ShelfLightingStyle({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.isPro,
+  });
+
+  static ShelfLightingStyle fromId(String? id) {
+    if (id == null) return ShelfLightingStyle.none;
+    return ShelfLightingStyle.values.firstWhere(
+      (s) => s.id == id,
+      orElse: () => ShelfLightingStyle.none,
+    );
+  }
+}

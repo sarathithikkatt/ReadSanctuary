@@ -20,6 +20,7 @@ class LibraryFilterState {
   final LibrarySortField sortBy;
   final bool ascending;
   final bool isGridView;
+  final bool isSeriesView;
 
   const LibraryFilterState({
     this.status,
@@ -31,6 +32,7 @@ class LibraryFilterState {
     this.sortBy = LibrarySortField.lastRead,
     this.ascending = false,
     this.isGridView = true,
+    this.isSeriesView = false,
   });
 
   LibraryFilterState copyWith({
@@ -43,6 +45,7 @@ class LibraryFilterState {
     LibrarySortField? sortBy,
     bool? ascending,
     bool? isGridView,
+    bool? isSeriesView,
   }) {
     return LibraryFilterState(
       status: status != null ? status() : this.status,
@@ -54,6 +57,7 @@ class LibraryFilterState {
       sortBy: sortBy ?? this.sortBy,
       ascending: ascending ?? this.ascending,
       isGridView: isGridView ?? this.isGridView,
+      isSeriesView: isSeriesView ?? this.isSeriesView,
     );
   }
 }
@@ -113,8 +117,12 @@ class LibraryFilterNotifier extends StateNotifier<LibraryFilterState> {
   }
 
   void toggleGridView() {
-    state = state.copyWith(isGridView: !state.isGridView);
+    state = state.copyWith(isGridView: !state.isGridView, isSeriesView: false);
     _savePreferences();
+  }
+
+  void toggleSeriesView() {
+    state = state.copyWith(isSeriesView: !state.isSeriesView);
   }
 
   Future<void> _savePreferences() async {

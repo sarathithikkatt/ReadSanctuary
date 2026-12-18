@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/book_formats.dart';
+import '../../../../core/utils/image_storage_helper.dart';
 
 /// 2.5D Procedural and Custom Book Spine widget.
 /// Renders realistic 3D lighting, dynamic width scaling based on page count,
@@ -15,6 +16,8 @@ class BookSpine25DWidget extends StatelessWidget {
   final int spineColorHex;
   final int spineTextHex;
   final String? customSpineAbsolutePath;
+  final String? coverAbsolutePath;
+  final String? coverPath;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -28,6 +31,8 @@ class BookSpine25DWidget extends StatelessWidget {
     this.spineColorHex = 0xFF2C3E50,
     this.spineTextHex = 0xFFFFFFFF,
     this.customSpineAbsolutePath,
+    this.coverAbsolutePath,
+    this.coverPath,
     this.onTap,
     this.onLongPress,
   });
@@ -65,10 +70,25 @@ class BookSpine25DWidget extends StatelessWidget {
     final textColor = Color(spineTextHex);
     final authorText = authors.isNotEmpty ? authors.first : '';
 
-    return RepaintBoundary(
+    final semanticLabel = authorText.isNotEmpty
+        ? '$title by $authorText, $format, $pageCount pages'
+        : '$title, $format, $pageCount pages';
+    final semanticHint = onTap != null && onLongPress != null
+        ? 'Double tap to inspect in 3D. Long press for shelf options.'
+        : (onTap != null
+            ? 'Double tap to inspect in 3D.'
+            : (onLongPress != null ? 'Long press for shelf options.' : null));
+
+    return Semantics(
+      container: true,
+      button: onTap != null,
+      label: semanticLabel,
+      hint: semanticHint,
       child: GestureDetector(
         onTap: onTap,
         onLongPress: onLongPress,
+        child: ExcludeSemantics(
+          child: RepaintBoundary(
         child: Container(
           width: width,
           height: height,
@@ -94,18 +114,22 @@ class BookSpine25DWidget extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 // Layer 1: Background (Custom Photo or Procedural Color)
-                if (customSpineAbsolutePath != null &&
-                    customSpineAbsolutePath!.trim().isNotEmpty)
-                  Image.file(
-                    File(customSpineAbsolutePath!),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _buildProceduralSpine(
-                            spineColor, textColor, authorText, width),
-                  )
-                else
-                  _buildProceduralSpine(
-                      spineColor, textColor, authorText, width),
+                Builder(
+                  builder: (context) {
+                    final spineFile = _resolveSpineFile();
+                    if (spineFile != null) {
+                      return Image.file(
+                        spineFile,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _buildProceduralSpine(
+                                spineColor, textColor, authorText, width),
+                      );
+                    }
+                    return _buildProceduralSpine(
+                        spineColor, textColor, authorText, width);
+                  },
+                ),
 
                 // Layer 2: 3D Cylindrical Lighting Shader Overlay
                 Container(
@@ -128,8 +152,41 @@ class BookSpine25DWidget extends StatelessWidget {
             ),
           ),
         ),
+        ),
+        ),
       ),
     );
+  }
+
+  File? _resolveSpineFile() {
+    if (customSpineAbsolutePath != null &&
+        customSpineAbsolutePath!.trim().isNotEmpty) {
+      final direct = File(customSpineAbsolutePath!);
+      if (direct.isAbsolute && direct.existsSync()) return direct;
+      final abs = ImageStorageHelper.resolvePathSync(customSpineAbsolutePath!);
+      if (abs != null) {
+        final relF = File(abs);
+        if (relF.existsSync()) return relF;
+      }
+    }
+    return null;
+  }
+
+  File? _resolveCoverFile() {
+    if (coverAbsolutePath != null && coverAbsolutePath!.isNotEmpty) {
+      final f = File(coverAbsolutePath!);
+      if (f.existsSync()) return f;
+    }
+    if (coverPath != null && coverPath!.isNotEmpty) {
+      final direct = File(coverPath!);
+      if (direct.isAbsolute && direct.existsSync()) return direct;
+      final abs = ImageStorageHelper.resolvePathSync(coverPath!);
+      if (abs != null) {
+        final relF = File(abs);
+        if (relF.existsSync()) return relF;
+      }
+    }
+    return null;
   }
 
   Widget _buildProceduralSpine(
@@ -138,64 +195,104 @@ class BookSpine25DWidget extends StatelessWidget {
     String authorText,
     double width,
   ) {
-    return Container(
-      color: spineColor,
-      child: Column(
-        children: [
-          // Top Decorative Foil Band
-          _buildFoilBand(),
-          const SizedBox(height: 8),
+    final coverFile = _resolveCoverFile();
 
-          // Vertical Typography
-          Expanded(
-            child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(vertical: 4.0, horizontal: 2.0),
-              child: RotatedBox(
-                quarterTurns: 1,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Title
-                    Flexible(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: width > 35 ? 11.5 : 10.0,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.3,
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Base solid color
+        Container(color: spineColor),
+
+        // Ambient left-edge slice from original book cover if available
+        if (coverFile != null) ...[
+          Image.file(
+            coverFile,
+            fit: BoxFit.cover,
+            alignment: Alignment.centerLeft,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+          // Ambient tint overlay with spineColor so typography and foil bands remain crisp
+          Container(
+            color: spineColor.withOpacity(0.72),
+          ),
+        ],
+
+        // Procedural typography and decorative foil bands
+        Column(
+          children: [
+            // Top Decorative Foil Band
+            _buildFoilBand(),
+            const SizedBox(height: 8),
+
+            // Vertical Typography
+            Expanded(
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 4.0, horizontal: 2.0),
+                child: RotatedBox(
+                  quarterTurns: 1,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Title
+                      Flexible(
+                        flex: 3,
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: width > 35 ? 11.5 : 10.0,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.3,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black.withOpacity(0.6),
+                                offset: const Offset(1, 1),
+                                blurRadius: 2,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Author
-                    if (authorText.isNotEmpty)
-                      Text(
-                        authorText,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: textColor.withOpacity(0.85),
-                          fontSize: width > 35 ? 9.5 : 8.5,
-                          fontWeight: FontWeight.w500,
-                          fontStyle: FontStyle.italic,
-                          letterSpacing: 0.2,
+                      const SizedBox(width: 8),
+                      // Author
+                      if (authorText.isNotEmpty)
+                        Flexible(
+                          flex: 2,
+                          child: Text(
+                            authorText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textColor.withOpacity(0.85),
+                              fontSize: width > 35 ? 9.5 : 8.5,
+                              fontWeight: FontWeight.w500,
+                              fontStyle: FontStyle.italic,
+                              letterSpacing: 0.2,
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black.withOpacity(0.6),
+                                  offset: const Offset(1, 1),
+                                  blurRadius: 2,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
 
-          const SizedBox(height: 8),
-          // Bottom Decorative Foil Band
-          _buildFoilBand(),
-        ],
-      ),
+            const SizedBox(height: 8),
+            // Bottom Decorative Foil Band
+            _buildFoilBand(),
+          ],
+        ),
+      ],
     );
   }
 

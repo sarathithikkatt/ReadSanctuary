@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -65,11 +66,11 @@ class ProPaywallSheet extends ConsumerWidget {
             ),
             child: Column(
               children: [
-                _buildFeatureRow(Icons.cloud_sync_outlined, 'Automated Google Drive Cloud Backup'),
+                _buildFeatureRow(Icons.cloud_sync_outlined, 'Automated Google Drive Sync & Media Diffing'),
                 const SizedBox(height: 8),
-                _buildFeatureRow(Icons.palette_outlined, 'Unlimited Wall Themes & Artisan Shelves'),
+                _buildFeatureRow(Icons.lightbulb_outline, 'Warm Shelf Lighting & Dark Wall Themes'),
                 const SizedBox(height: 8),
-                _buildFeatureRow(Icons.eco_outlined, 'Complete Decorative Prop & Decor Catalog'),
+                _buildFeatureRow(Icons.music_note_outlined, 'Cozy Ambient Soundscapes & Wrap-Up Themes'),
               ],
             ),
           ),
@@ -77,24 +78,44 @@ class ProPaywallSheet extends ConsumerWidget {
 
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.amber.shade800,
+              backgroundColor: const Color(0xFF6B1D2F),
               foregroundColor: Colors.white,
               minimumSize: const Size(double.infinity, 50),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {
-              await ref.read(isProUserProvider.notifier).setDebugProOverride(
-                    true,
-                    source: 'lifetime_purchase',
-                  );
+              final notifier = ref.read(isProUserProvider.notifier);
+              if (kDebugMode) {
+                await notifier.setDebugProOverride(
+                  true,
+                  source: 'debug_purchase',
+                );
+                if (context.mounted) Navigator.of(context).pop();
+                messenger.showSnackBar(
+                  const SnackBar(content: Text('Pro unlocked! Thank you for supporting ReadSanctuary! 🌟')),
+                );
+                return;
+              }
+
+              final restored = await notifier.restorePurchases();
               if (context.mounted) Navigator.of(context).pop();
               messenger.showSnackBar(
-                const SnackBar(content: Text('Pro unlocked! Thank you for supporting ReadSanctuary! 🌟')),
+                SnackBar(
+                  content: Text(
+                    restored
+                        ? 'Pro entitlement restored!'
+                        : 'Store billing unavailable in this build. Use a signed voucher or Play/App Store.',
+                  ),
+                ),
               );
             },
             child: const Text(
               r'Unlock Lifetime Pro ($9.99)',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'Roboto',
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -102,7 +123,10 @@ class ProPaywallSheet extends ConsumerWidget {
           // Gift Redemption Option
           OutlinedButton.icon(
             icon: const Icon(Icons.card_giftcard, size: 18, color: Colors.amber),
-            label: const Text('Have a Gift Code? Redeem Here'),
+            label: const Text(
+              'Have a Gift Code? Redeem Here',
+              style: TextStyle(fontFamily: 'Roboto'),
+            ),
             style: OutlinedButton.styleFrom(
               minimumSize: const Size(double.infinity, 44),
               foregroundColor: Colors.amber.shade900,

@@ -189,5 +189,119 @@ void main() {
       expect(textBook, isNotNull);
       expect(textBook!.freePdfUrl, 'https://www.gutenberg.org/ebooks/1342.txt.utf-8');
     });
+
+    test('parseStandardEbooksAtomFeed correctly extracts titles, authors, covers and EPUB links', () {
+      const atomXml = '''<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <entry>
+    <id>https://standardebooks.org/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes</id>
+    <title>The Adventures of Sherlock Holmes</title>
+    <author>
+      <name>Arthur Conan Doyle</name>
+      <uri>https://standardebooks.org/ebooks/arthur-conan-doyle</uri>
+    </author>
+    <published>2020-05-15T12:00:00Z</published>
+    <summary type="text">A collection of twelve short stories featuring Sherlock Holmes and Dr. Watson.</summary>
+    <media:thumbnail url="https://standardebooks.org/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes/downloads/cover-thumbnail.jpg"/>
+    <link href="https://standardebooks.org/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes/downloads/arthur-conan-doyle_the-adventures-of-sherlock-holmes.epub?source=feed" rel="enclosure" title="Recommended compatible epub" type="application/epub+zip"/>
+  </entry>
+</feed>''';
+
+      final books = FreeBookService.parseStandardEbooksAtomFeed(atomXml);
+      expect(books.length, 1);
+      final book = books.first;
+      expect(book.title, 'The Adventures of Sherlock Holmes');
+      expect(book.authors, ['Arthur Conan Doyle']);
+      expect(book.publishYear, '2020');
+      expect(book.description, contains('Sherlock Holmes'));
+      expect(book.coverUrl, 'https://standardebooks.org/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes/downloads/cover-thumbnail.jpg');
+      expect(book.freePdfUrl, 'https://standardebooks.org/ebooks/arthur-conan-doyle/the-adventures-of-sherlock-holmes/downloads/arthur-conan-doyle_the-adventures-of-sherlock-holmes.epub?source=feed');
+      expect(book.source, 'Standard Ebooks');
+      expect(book.format, 'ebook');
+    });
+
+    test('searchStandardEbooks parses network feed and converts to BookMetadata', () async {
+      final dio = Dio();
+      dio.httpClientAdapter = MockAdapter((options) {
+        if (options.path.contains('standardebooks.org/feeds/atom/all')) {
+          return ResponseBody.fromString(
+            '''<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <entry>
+    <title>Dracula</title>
+    <author>
+      <name>Bram Stoker</name>
+    </author>
+    <published>1897-05-26T00:00:00Z</published>
+    <media:thumbnail url="https://standardebooks.org/dracula-thumb.jpg"/>
+    <link href="/ebooks/bram-stoker/dracula/downloads/bram-stoker_dracula.epub" rel="enclosure" type="application/epub+zip"/>
+  </entry>
+</feed>''',
+            200,
+            headers: {
+              Headers.contentTypeHeader: ['application/atom+xml']
+            },
+          );
+        }
+        return ResponseBody.fromString('{}', 404);
+      });
+
+      final service = FreeBookService(dio: dio, imageStorageHelper: storage);
+      final results = await service.searchStandardEbooks('Dracula');
+
+      expect(results.length, 1);
+      expect(results.first.title, 'Dracula');
+      expect(results.first.authors, ['Bram Stoker']);
+      // Validates relative path auto-prefixing
+      expect(results.first.freePdfUrl, 'https://standardebooks.org/ebooks/bram-stoker/dracula/downloads/bram-stoker_dracula.epub');
+      expect(results.first.source, 'Standard Ebooks');
+    });
+
+    test('getPopularFreeBooks aggregates Standard Ebooks and Gutenberg classics', () async {
+      final dio = Dio();
+      dio.httpClientAdapter = MockAdapter((options) {
+        if (options.path.contains('standardebooks.org/feeds/atom/new-releases')) {
+          return ResponseBody.fromString(
+            '''<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <title>The Great Gatsby</title>
+    <author><name>F. Scott Fitzgerald</name></author>
+    <link href="https://standardebooks.org/gatsby.epub" rel="enclosure" type="application/epub+zip"/>
+  </entry>
+</feed>''',
+            200,
+            headers: {Headers.contentTypeHeader: ['application/atom+xml']},
+          );
+        } else if (options.path.contains('gutendex.com/books')) {
+          return ResponseBody.fromString(
+            jsonEncode({
+              'results': [
+                {
+                  'id': 84,
+                  'title': 'Frankenstein',
+                  'authors': [
+                    {'name': 'Shelley, Mary Wollstonecraft'}
+                  ],
+                  'formats': {
+                    'application/epub+zip': 'https://www.gutenberg.org/84.epub',
+                  }
+                }
+              ]
+            }),
+            200,
+            headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+          );
+        }
+        return ResponseBody.fromString('{}', 404);
+      });
+
+      final service = FreeBookService(dio: dio, imageStorageHelper: storage);
+      final popular = await service.getPopularFreeBooks(limit: 10);
+
+      expect(popular.length, 2);
+      expect(popular.any((b) => b.title == 'The Great Gatsby' && b.source == 'Standard Ebooks'), isTrue);
+      expect(popular.any((b) => b.title == 'Frankenstein' && b.source == 'Project Gutenberg'), isTrue);
+    });
   });
 }

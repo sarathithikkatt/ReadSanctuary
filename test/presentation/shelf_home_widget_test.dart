@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:readsanctuary/data/local/database.dart';
 import 'package:readsanctuary/data/services/shelf_widget_service.dart';
+import 'package:readsanctuary/presentation/screens/bookshelf/widgets/book_cover_tilt_widget.dart';
+import 'package:readsanctuary/presentation/screens/bookshelf/widgets/shelf_prop_widget.dart';
 import 'package:readsanctuary/presentation/widgets/home_widget/shelf_home_widget_view.dart';
 
 void main() {
@@ -127,6 +129,79 @@ void main() {
 
       await service.setSelectedShelfId('shelf-42');
       expect(await service.getSelectedShelfId(), 'shelf-42');
+
+      await db.close();
+    });
+
+    testWidgets('renders shelf with face-out cover tilt books and gap items',
+        (tester) async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final book = Book(
+        id: 'book-cover-1',
+        title: 'The Hobbit',
+        authors: '["J.R.R. Tolkien"]',
+        pageCount: 310,
+        format: 'paperback',
+        status: 'reading',
+        spineColorHex: 0xFF2C3E50,
+        spineTextHex: 0xFFFFFFFF,
+        lastReadPage: 1,
+        createdAt: now,
+        updatedAt: now,
+      );
+
+      final items = [
+        ShelfItemWithBook(
+          item: const ShelfItem(
+            id: 'item-cover-1',
+            shelfId: 'shelf-2',
+            itemType: 'book',
+            bookId: 'book-cover-1',
+            displayMode: 'cover',
+            positionIndex: 0,
+          ),
+          book: book,
+        ),
+        const ShelfItemWithBook(
+          item: ShelfItem(
+            id: 'item-gap-1',
+            shelfId: 'shelf-2',
+            itemType: 'gap',
+            displayMode: 'spine',
+            positionIndex: 1,
+          ),
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: ShelfHomeWidgetView(
+                shelfName: 'Favorites',
+                items: items,
+                woodThemeId: 'mahogany',
+                wallThemeId: 'dark_academia',
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Favorites'), findsOneWidget);
+      expect(find.text('(1)'), findsOneWidget);
+      expect(find.byType(BookCoverTiltWidget), findsOneWidget);
+      expect(find.byType(ShelfPropWidget), findsOneWidget);
+    });
+
+    test('ShelfWidgetService sets and gets selected shelf ID', () async {
+      SharedPreferences.setMockInitialValues({});
+      final db = AppDatabase();
+      final service = ShelfWidgetService(shelfDao: db.shelfDao);
+
+      expect(await service.getSelectedShelfId(), isNull);
+      await service.setSelectedShelfId('shelf-pinned');
+      expect(await service.getSelectedShelfId(), equals('shelf-pinned'));
 
       await db.close();
     });

@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/image_storage_helper.dart';
+
 /// Renders a face-out book cover with subtle 3D perspective tilt or a horizontal stack.
 class BookCoverTiltWidget extends StatelessWidget {
   final String id;
@@ -113,16 +115,38 @@ class BookCoverTiltWidget extends StatelessWidget {
     );
   }
 
+  File? _resolveCoverFile() {
+    if (localCoverAbsolutePath != null && localCoverAbsolutePath!.isNotEmpty) {
+      final f = File(localCoverAbsolutePath!);
+      if (f.existsSync()) return f;
+    }
+    if (coverUrl != null && coverUrl!.isNotEmpty) {
+      final directFile = File(coverUrl!);
+      if (directFile.isAbsolute && directFile.existsSync()) {
+        return directFile;
+      }
+      final absPath = ImageStorageHelper.resolvePathSync(coverUrl!);
+      if (absPath != null) {
+        final relFile = File(absPath);
+        if (relFile.existsSync()) return relFile;
+      }
+    }
+    return null;
+  }
+
   Widget _buildCoverContent() {
-    if (localCoverAbsolutePath != null &&
-        File(localCoverAbsolutePath!).existsSync()) {
+    final localFile = _resolveCoverFile();
+    if (localFile != null) {
       return Image.file(
-        File(localCoverAbsolutePath!),
+        localFile,
         fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _buildProceduralCover(),
       );
     }
 
-    if (coverUrl != null && coverUrl!.isNotEmpty) {
+    if (coverUrl != null &&
+        coverUrl!.isNotEmpty &&
+        (coverUrl!.startsWith('http://') || coverUrl!.startsWith('https://'))) {
       return CachedNetworkImage(
         imageUrl: coverUrl!,
         fit: BoxFit.cover,

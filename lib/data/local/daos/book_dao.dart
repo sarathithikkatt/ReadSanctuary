@@ -1,10 +1,12 @@
 import 'package:drift/drift.dart';
 import '../database.dart';
+import '../duplicate_detector.dart';
+import '../tables/book_notes.dart';
 import '../tables/books.dart';
 
 part 'book_dao.g.dart';
 
-@DriftAccessor(tables: [Books])
+@DriftAccessor(tables: [Books, BookNotes])
 class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   BookDao(super.db);
 
@@ -198,5 +200,61 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
         updatedAt: Value(now),
       ),
     );
+  }
+
+  /// Persists EPUB chapter (1-based in lastReadPage) and top visible paragraph index (0-based).
+  Future<int> updateBookEpubProgress(
+    String id, {
+    required int chapterNumber,
+    required int paragraphIndex,
+  }) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return (update(books)..where((t) => t.id.equals(id))).write(
+      BooksCompanion(
+        lastReadPage: Value(chapterNumber),
+        lastReadParagraphIndex: Value(paragraphIndex < 0 ? 0 : paragraphIndex),
+        lastReadAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  /// Inserts a quote or note row into `book_notes`.
+  Future<int> insertBookNote(Insertable<BookNote> note) {
+    return into(bookNotes).insert(note);
+  }
+
+  /// Rebuilds and repopulates the SQLite FTS5 index from `books` and `book_notes`.
+  Future<void> rebuildFtsIndex() async {
+    await transaction(() async {
+      await customStatement('DELETE FROM books_fts;');
+      await customStatement('''
+        INSERT INTO books_fts(book_id, title, authors, description, notes)
+        SELECT id, title, authors, coalesce(description, ''), '' FROM books;
+      ''');
+      await customStatement('''
+        INSERT INTO books_fts(book_id, title, authors, description, notes)
+        SELECT book_id, '', '', '', content FROM book_notes;
+      ''');
+      await customStatement(
+          "INSERT INTO books_fts(books_fts) VALUES('rebuild');");
+    });
+    markTablesUpdated({books});
+  }
+
+  /// Searches active books for a potential duplicate by normalized ISBN-13 or `(title, author)`.
+  Future<Book?> findDuplicateBook({
+    String? isbn,
+    required String title,
+    required List<String> authors,
+  }) async {
+    final existing = await getAllBooks(includeDeleted: false);
+    final match = BookDuplicateDetector.findMatch(
+      existingBooks: existing,
+      isbn: isbn,
+      title: title,
+      authors: authors,
+    );
+    return match?.book;
   }
 }

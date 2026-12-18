@@ -135,7 +135,10 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     }
   }
 
-  Future<void> _processBackgroundBookInsert(String isbn) async {
+  Future<void> _processBackgroundBookInsert(
+    String isbn, {
+    bool allowDuplicate = false,
+  }) async {
     try {
       final lookupService = ref.read(bookLookupServiceProvider);
       final metadata = await lookupService.lookupByIsbn(isbn);
@@ -146,6 +149,25 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
       const spineColors = SpineColors.fallback;
       final title = metadata?.title ?? 'ISBN: $isbn';
       final authors = metadata?.authors ?? ['Unknown'];
+
+      if (!allowDuplicate) {
+        final existing = await db.bookDao.findDuplicateBook(
+          isbn: metadata?.isbn13 ?? isbn,
+          title: title,
+          authors: authors,
+        );
+        if (existing != null) {
+          if (mounted && _isBatchMode) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Skipped duplicate "${existing.title}"'),
+                duration: const Duration(seconds: 2),
+              ),
+            );
+          }
+          return;
+        }
+      }
 
       await db.bookDao.insertBook(
         BooksCompanion.insert(
@@ -199,10 +221,18 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
 
   Future<bool> _showBookConfirmDialog(
       String isbn, String title, List<String> authors) async {
+    final db = ref.read(appDatabaseProvider);
+    final duplicate = await db.bookDao.findDuplicateBook(
+      isbn: isbn,
+      title: title,
+      authors: authors,
+    );
+    if (!mounted) return false;
+
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Book Found'),
+            title: Text(duplicate != null ? 'Duplicate Book Detected' : 'Book Found'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -217,19 +247,33 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                 Text('ISBN: $isbn',
                     style:
                         TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                if (duplicate != null) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    '"${duplicate.title}" is already in your library. Add another copy anyway?',
+                    style: TextStyle(
+                      color: Colors.amber.shade900,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ],
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
+                child: Text(duplicate != null ? 'Skip' : 'Cancel'),
               ),
               ElevatedButton(
                 onPressed: () async {
-                  await _processBackgroundBookInsert(isbn);
+                  await _processBackgroundBookInsert(
+                    isbn,
+                    allowDuplicate: duplicate != null,
+                  );
                   if (context.mounted) Navigator.of(context).pop(true);
                 },
-                child: const Text('Add to Shelf'),
+                child: Text(duplicate != null ? 'Add Anyway' : 'Add to Shelf'),
               ),
             ],
           ),
@@ -245,6 +289,13 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
       backgroundColor: Colors.black,
       appBar: AppBar(
         title: Text(_isBatchMode ? 'Rapid Batch Scanner' : 'Barcode Scanner'),
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          fontFamily: 'Roboto',
+        ),
+        iconTheme: const IconThemeData(color: Colors.white),
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         actions: [
@@ -284,6 +335,13 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
               children: [
                 // Mode Toggle
                 SegmentedButton<bool>(
+                  style: SegmentedButton.styleFrom(
+                    backgroundColor: const Color(0xFF23252A),
+                    foregroundColor: Colors.white,
+                    selectedBackgroundColor: const Color(0xFF6B1D2F),
+                    selectedForegroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withOpacity(0.28)),
+                  ),
                   segments: const [
                     ButtonSegment(value: false, label: Text('Single')),
                     ButtonSegment(value: true, label: Text('Batch')),
@@ -315,7 +373,7 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                         dropdownColor: Colors.grey.shade900,
                         underline: const SizedBox.shrink(),
                         isExpanded: true,
-                        style: const TextStyle(color: Colors.white),
+                        style: const TextStyle(color: Colors.white, fontFamily: 'Roboto'),
                         items: shelves
                             .map((s) => DropdownMenuItem(
                                 value: s.id, child: Text(s.name)))

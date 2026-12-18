@@ -16,6 +16,9 @@ abstract final class AppTheme {
       useMaterial3: true,
       fontFamily: 'Roboto',
       fontFamilyFallback: const ['Roboto'],
+      textTheme: Typography.material2021().black.apply(
+        fontFamily: 'Roboto',
+      ),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.scaffoldBackground,
       appBarTheme: const AppBarTheme(
@@ -87,7 +90,11 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(12.0),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 13.0),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -98,7 +105,11 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(12.0),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
         ),
       ),
       chipTheme: ChipThemeData(
@@ -108,6 +119,7 @@ abstract final class AppTheme {
           side: BorderSide(color: Colors.black.withOpacity(0.06)),
         ),
         labelStyle: const TextStyle(
+          fontFamily: 'Roboto',
           fontSize: 12,
           fontWeight: FontWeight.w500,
           color: Color(0xFF333333),

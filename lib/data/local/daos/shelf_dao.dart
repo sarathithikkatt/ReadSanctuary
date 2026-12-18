@@ -170,6 +170,17 @@ class ShelfDao extends DatabaseAccessor<AppDatabase> with _$ShelfDaoMixin {
     return (delete(shelfItems)..where((t) => t.id.equals(id))).go();
   }
 
+  Future<void> moveShelfItem(String itemId, String targetShelfId) async {
+    final existingItems = await getItemsForShelf(targetShelfId);
+    final newPosition = existingItems.length;
+    await (update(shelfItems)..where((t) => t.id.equals(itemId))).write(
+      ShelfItemsCompanion(
+        shelfId: Value(targetShelfId),
+        positionIndex: Value(newPosition),
+      ),
+    );
+  }
+
   Future<void> reorderShelfItems(String shelfId, List<String> itemIdsInOrder) {
     return batch((b) {
       for (int i = 0; i < itemIdsInOrder.length; i++) {

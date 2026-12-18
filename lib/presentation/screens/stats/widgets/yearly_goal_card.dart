@@ -39,6 +39,7 @@ class YearlyGoalCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
+                  flex: 3,
                   child: Row(
                     children: [
                       Flexible(
@@ -65,9 +66,17 @@ class YearlyGoalCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  '$finishedThisYear / $yearlyGoal books',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                Flexible(
+                  flex: 2,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      '$finishedThisYear / $yearlyGoal books',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -85,18 +94,28 @@ class YearlyGoalCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '$percent% of goal completed',
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                ),
-                if (finishedThisYear >= yearlyGoal)
-                  const Text(
-                    '🎉 Goal Reached!',
-                    style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.green),
+                Expanded(
+                  child: Text(
+                    '$percent% of goal completed',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
+                ),
+                if (finishedThisYear >= yearlyGoal) ...[
+                  const SizedBox(width: 8),
+                  const Flexible(
+                    child: Text(
+                      '🎉 Goal Reached!',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green),
+                    ),
+                  ),
+                ],
               ],
             ),
           ],

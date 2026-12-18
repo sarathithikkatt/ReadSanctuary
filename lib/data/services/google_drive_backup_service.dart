@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart';
 import 'package:extension_google_sign_in_as_googleapis_auth/extension_google_sign_in_as_googleapis_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -12,6 +14,105 @@ import '../backup/backup_serializer.dart';
 import '../backup/restore_backup_service.dart';
 import '../local/database.dart';
 import 'backup_archive_service.dart';
+
+/// Single file entry inside `media_manifest.json`.
+class MediaManifestEntry {
+  final String relativePath;
+  final String sha256;
+  final int sizeBytes;
+  final int modifiedAt;
+
+  const MediaManifestEntry({
+    required this.relativePath,
+    required this.sha256,
+    this.sizeBytes = 0,
+    this.modifiedAt = 0,
+  });
+
+  /// Whether this file is an attached eBook or PDF document rather than image/prop media.
+  bool get isEbook {
+    final lower = relativePath.toLowerCase();
+    return lower.startsWith('pdfs/') ||
+        lower.endsWith('.pdf') ||
+        lower.endsWith('.epub') ||
+        lower.endsWith('.epub3') ||
+        lower.endsWith('.mobi') ||
+        lower.endsWith('.azw3') ||
+        lower.endsWith('.cbz');
+  }
+
+  Map<String, dynamic> toJson() => {
+        'relative_path': relativePath,
+        'sha256': sha256,
+        'size_bytes': sizeBytes,
+        'modified_at': modifiedAt,
+      };
+
+  factory MediaManifestEntry.fromJson(Map<String, dynamic> json) {
+    return MediaManifestEntry(
+      relativePath: json['relative_path']?.toString() ?? '',
+      sha256: json['sha256']?.toString() ?? '',
+      sizeBytes: (json['size_bytes'] as num?)?.toInt() ?? 0,
+      modifiedAt: (json['modified_at'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Manifest (`media_manifest.json`) tracking SHA-256 digests of local/remote media files.
+class MediaManifest {
+  final int version;
+  final int generatedAt;
+  final Map<String, MediaManifestEntry> entries;
+
+  const MediaManifest({
+    this.version = 1,
+    this.generatedAt = 0,
+    this.entries = const {},
+  });
+
+  Map<String, dynamic> toJson() => {
+        'version': version,
+        'generated_at': generatedAt,
+        'files': {
+          for (final entry in entries.entries) entry.key: entry.value.toJson(),
+        },
+      };
+
+  factory MediaManifest.fromJson(Map<String, dynamic> json) {
+    final rawFiles = (json['files'] as Map<String, dynamic>?) ?? const {};
+    final parsed = <String, MediaManifestEntry>{};
+    for (final kv in rawFiles.entries) {
+      if (kv.value is Map<String, dynamic>) {
+        final item =
+            MediaManifestEntry.fromJson(kv.value as Map<String, dynamic>);
+        final key = item.relativePath.isNotEmpty ? item.relativePath : kv.key;
+        parsed[key] = item;
+      }
+    }
+    return MediaManifest(
+      version: (json['version'] as num?)?.toInt() ?? 1,
+      generatedAt: (json['generated_at'] as num?)?.toInt() ?? 0,
+      entries: parsed,
+    );
+  }
+}
+
+/// Diff plan produced by [GoogleDriveBackupService.computeMediaSyncPlan].
+class MediaSyncPlan {
+  final List<String> toUpload;
+  final List<String> toDownload;
+  final List<String> unchanged;
+  final List<String> skippedEbooks;
+
+  const MediaSyncPlan({
+    this.toUpload = const [],
+    this.toDownload = const [],
+    this.unchanged = const [],
+    this.skippedEbooks = const [],
+  });
+
+  bool get hasChanges => toUpload.isNotEmpty || toDownload.isNotEmpty;
+}
 
 /// Result status of a Google Drive backup or restore operation.
 class BackupOperationResult {
@@ -32,7 +133,240 @@ class BackupOperationResult {
 /// SQLite WAL checkpointing, and local anti-lock-in ZIP/RSBK export/import.
 class GoogleDriveBackupService {
   static const String backupFileName = 'readsanctuary_backup.zip';
+  static const String mediaManifestFileName = 'media_manifest.json';
+  static const String mediaRemotePrefix = 'media/';
   static const int maxRollingSnapshots = 5;
+
+  /// Computes an incremental SHA-256 diff plan between [localManifest] and [remoteManifest].
+  ///
+  /// - Files present remotely but missing locally are scheduled in `toDownload`.
+  /// - Files present locally but missing remotely or hash-mismatched remotely are scheduled
+  ///   in `toUpload` (or `toDownload` when [preferRemoteOnConflict] is `true`).
+  /// - Ebook/PDF files are excluded unless [includeEbooks] is `true`.
+  static MediaSyncPlan computeMediaSyncPlan({
+    required MediaManifest localManifest,
+    required MediaManifest remoteManifest,
+    bool includeEbooks = false,
+    bool preferRemoteOnConflict = false,
+  }) {
+    final allPaths = <String>{
+      ...localManifest.entries.keys,
+      ...remoteManifest.entries.keys,
+    }.toList()
+      ..sort();
+
+    final toUpload = <String>[];
+    final toDownload = <String>[];
+    final unchanged = <String>[];
+    final skippedEbooks = <String>[];
+
+    for (final relPath in allPaths) {
+      final local = localManifest.entries[relPath];
+      final remote = remoteManifest.entries[relPath];
+      final sample = local ?? remote;
+      if (sample == null) continue;
+
+      if (!includeEbooks && sample.isEbook) {
+        skippedEbooks.add(relPath);
+        continue;
+      }
+
+      if (local != null && remote == null) {
+        toUpload.add(relPath);
+      } else if (local == null && remote != null) {
+        toDownload.add(relPath);
+      } else if (local != null && remote != null) {
+        if (local.sha256 == remote.sha256) {
+          unchanged.add(relPath);
+        } else if (preferRemoteOnConflict) {
+          toDownload.add(relPath);
+        } else {
+          toUpload.add(relPath);
+        }
+      }
+    }
+
+    return MediaSyncPlan(
+      toUpload: toUpload,
+      toDownload: toDownload,
+      unchanged: unchanged,
+      skippedEbooks: skippedEbooks,
+    );
+  }
+
+  /// Scans [mediaDir] and computes SHA-256 digests for all files to form a [MediaManifest].
+  Future<MediaManifest> buildLocalMediaManifest(Directory mediaDir) async {
+    final entries = <String, MediaManifestEntry>{};
+    if (!await mediaDir.exists()) {
+      return MediaManifest(
+        generatedAt: DateTime.now().millisecondsSinceEpoch,
+        entries: entries,
+      );
+    }
+
+    final entities = await mediaDir.list(recursive: true).toList();
+    final files = entities.whereType<File>().toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+
+    for (final file in files) {
+      final rel = p.posix
+          .joinAll(p.split(p.relative(file.path, from: mediaDir.path)));
+      final bytes = await file.readAsBytes();
+      final digest = sha256.convert(bytes).toString();
+      final stat = await file.stat();
+      entries[rel] = MediaManifestEntry(
+        relativePath: rel,
+        sha256: digest,
+        sizeBytes: bytes.length,
+        modifiedAt: stat.modified.millisecondsSinceEpoch,
+      );
+    }
+
+    return MediaManifest(
+      generatedAt: DateTime.now().millisecondsSinceEpoch,
+      entries: entries,
+    );
+  }
+
+  /// Incrementally syncs media files with Google Drive `appDataFolder` using `media_manifest.json`.
+  Future<BackupOperationResult> syncMediaWithDrive({
+    required Directory mediaDir,
+    bool includeEbooks = false,
+  }) async {
+    try {
+      var account = _googleSignIn.currentUser;
+      account ??= await _googleSignIn.signInSilently();
+      account ??= await _googleSignIn.signIn();
+
+      if (account == null) {
+        return const BackupOperationResult(
+          success: false,
+          message: 'Google Sign-In required for media sync.',
+        );
+      }
+
+      final authClient = await _googleSignIn.authenticatedClient();
+      if (authClient == null) {
+        return const BackupOperationResult(
+          success: false,
+          message: 'Failed to acquire authenticated Drive client.',
+        );
+      }
+
+      final driveApi = drive.DriveApi(authClient);
+      final localManifest = await buildLocalMediaManifest(mediaDir);
+
+      // 1. Fetch remote media_manifest.json if present
+      final manifestQuery = await driveApi.files.list(
+        spaces: 'appDataFolder',
+        q: "name = '$mediaManifestFileName' and trashed = false",
+        $fields: 'files(id, name)',
+      );
+
+      MediaManifest remoteManifest = const MediaManifest();
+      String? remoteManifestFileId;
+      if (manifestQuery.files != null && manifestQuery.files!.isNotEmpty) {
+        remoteManifestFileId = manifestQuery.files!.first.id;
+        if (remoteManifestFileId != null) {
+          final media = await driveApi.files.get(
+            remoteManifestFileId,
+            downloadOptions: drive.DownloadOptions.fullMedia,
+          ) as drive.Media;
+          final chunks = <int>[];
+          await for (final c in media.stream) {
+            chunks.addAll(c);
+          }
+          final decoded = jsonDecode(utf8.decode(chunks));
+          if (decoded is Map<String, dynamic>) {
+            remoteManifest = MediaManifest.fromJson(decoded);
+          }
+        }
+      }
+
+      // 2. Compute diff plan
+      final plan = computeMediaSyncPlan(
+        localManifest: localManifest,
+        remoteManifest: remoteManifest,
+        includeEbooks: includeEbooks,
+      );
+
+      // 3. Upload changed/new local files
+      for (final relPath in plan.toUpload) {
+        final localFile = File(p.join(mediaDir.path, relPath));
+        if (!await localFile.exists()) continue;
+        final driveName = '$mediaRemotePrefix$relPath';
+        final existing = await driveApi.files.list(
+          spaces: 'appDataFolder',
+          q: "name = '${driveName.replaceAll("'", "\\'")}' and trashed = false",
+          $fields: 'files(id, name)',
+        );
+        final uploadMedia =
+            drive.Media(localFile.openRead(), await localFile.length());
+        if (existing.files != null && existing.files!.isNotEmpty) {
+          await driveApi.files.update(
+            drive.File(),
+            existing.files!.first.id!,
+            uploadMedia: uploadMedia,
+          );
+        } else {
+          await driveApi.files.create(
+            drive.File(name: driveName, parents: ['appDataFolder']),
+            uploadMedia: uploadMedia,
+          );
+        }
+      }
+
+      // 4. Download missing local files
+      for (final relPath in plan.toDownload) {
+        final driveName = '$mediaRemotePrefix$relPath';
+        final existing = await driveApi.files.list(
+          spaces: 'appDataFolder',
+          q: "name = '${driveName.replaceAll("'", "\\'")}' and trashed = false",
+          $fields: 'files(id, name)',
+        );
+        if (existing.files == null || existing.files!.isEmpty) continue;
+        final fileId = existing.files!.first.id;
+        if (fileId == null) continue;
+        final target = File(p.join(mediaDir.path, relPath));
+        await target.parent.create(recursive: true);
+        final media = await driveApi.files.get(
+          fileId,
+          downloadOptions: drive.DownloadOptions.fullMedia,
+        ) as drive.Media;
+        final sink = target.openWrite();
+        await media.stream.pipe(sink);
+      }
+
+      // 5. Persist updated merged manifest back to Drive
+      final mergedManifest = await buildLocalMediaManifest(mediaDir);
+      final manifestBytes = utf8.encode(jsonEncode(mergedManifest.toJson()));
+      final manifestMedia =
+          drive.Media(Stream.value(manifestBytes), manifestBytes.length);
+      if (remoteManifestFileId != null) {
+        await driveApi.files.update(
+          drive.File(),
+          remoteManifestFileId,
+          uploadMedia: manifestMedia,
+        );
+      } else {
+        await driveApi.files.create(
+          drive.File(name: mediaManifestFileName, parents: ['appDataFolder']),
+          uploadMedia: manifestMedia,
+        );
+      }
+
+      return BackupOperationResult(
+        success: true,
+        message:
+            'Media synced (${plan.toUpload.length} uploaded, ${plan.toDownload.length} downloaded).',
+      );
+    } catch (e) {
+      return BackupOperationResult(
+        success: false,
+        message: 'Media sync failed: $e',
+      );
+    }
+  }
 
   final GoogleSignIn _googleSignIn;
   final BackupArchiveService _archiveService;

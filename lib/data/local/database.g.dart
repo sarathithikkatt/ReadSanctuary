@@ -123,6 +123,35 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
       type: DriftSqlType.int,
       requiredDuringInsert: false,
       defaultValue: const Constant(1));
+  static const VerificationMeta _lastReadParagraphIndexMeta =
+      const VerificationMeta('lastReadParagraphIndex');
+  @override
+  late final GeneratedColumn<int> lastReadParagraphIndex = GeneratedColumn<int>(
+      'last_read_paragraph_index', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _totalDurationMinutesMeta =
+      const VerificationMeta('totalDurationMinutes');
+  @override
+  late final GeneratedColumn<int> totalDurationMinutes = GeneratedColumn<int>(
+      'total_duration_minutes', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _listenedDurationMinutesMeta =
+      const VerificationMeta('listenedDurationMinutes');
+  @override
+  late final GeneratedColumn<int> listenedDurationMinutes =
+      GeneratedColumn<int>('listened_duration_minutes', aliasedName, true,
+          type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _lentAtMeta = const VerificationMeta('lentAt');
+  @override
+  late final GeneratedColumn<int> lentAt = GeneratedColumn<int>(
+      'lent_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _remindAfterDaysMeta =
+      const VerificationMeta('remindAfterDays');
+  @override
+  late final GeneratedColumn<int> remindAfterDays = GeneratedColumn<int>(
+      'remind_after_days', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
   static const VerificationMeta _spineColorHexMeta =
       const VerificationMeta('spineColorHex');
   @override
@@ -209,6 +238,11 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         customSpinePath,
         pdfPath,
         lastReadPage,
+        lastReadParagraphIndex,
+        totalDurationMinutes,
+        listenedDurationMinutes,
+        lentAt,
+        remindAfterDays,
         spineColorHex,
         spineTextHex,
         rating,
@@ -330,6 +364,35 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
           lastReadPage.isAcceptableOrUnknown(
               data['last_read_page']!, _lastReadPageMeta));
     }
+    if (data.containsKey('last_read_paragraph_index')) {
+      context.handle(
+          _lastReadParagraphIndexMeta,
+          lastReadParagraphIndex.isAcceptableOrUnknown(
+              data['last_read_paragraph_index']!, _lastReadParagraphIndexMeta));
+    }
+    if (data.containsKey('total_duration_minutes')) {
+      context.handle(
+          _totalDurationMinutesMeta,
+          totalDurationMinutes.isAcceptableOrUnknown(
+              data['total_duration_minutes']!, _totalDurationMinutesMeta));
+    }
+    if (data.containsKey('listened_duration_minutes')) {
+      context.handle(
+          _listenedDurationMinutesMeta,
+          listenedDurationMinutes.isAcceptableOrUnknown(
+              data['listened_duration_minutes']!,
+              _listenedDurationMinutesMeta));
+    }
+    if (data.containsKey('lent_at')) {
+      context.handle(_lentAtMeta,
+          lentAt.isAcceptableOrUnknown(data['lent_at']!, _lentAtMeta));
+    }
+    if (data.containsKey('remind_after_days')) {
+      context.handle(
+          _remindAfterDaysMeta,
+          remindAfterDays.isAcceptableOrUnknown(
+              data['remind_after_days']!, _remindAfterDaysMeta));
+    }
     if (data.containsKey('spine_color_hex')) {
       context.handle(
           _spineColorHexMeta,
@@ -443,6 +506,18 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
           .read(DriftSqlType.string, data['${effectivePrefix}pdf_path']),
       lastReadPage: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}last_read_page'])!,
+      lastReadParagraphIndex: attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}last_read_paragraph_index']),
+      totalDurationMinutes: attachedDatabase.typeMapping.read(
+          DriftSqlType.int, data['${effectivePrefix}total_duration_minutes']),
+      listenedDurationMinutes: attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}listened_duration_minutes']),
+      lentAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}lent_at']),
+      remindAfterDays: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}remind_after_days']),
       spineColorHex: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}spine_color_hex'])!,
       spineTextHex: attachedDatabase.typeMapping
@@ -494,6 +569,11 @@ class Book extends DataClass implements Insertable<Book> {
   final String? customSpinePath;
   final String? pdfPath;
   final int lastReadPage;
+  final int? lastReadParagraphIndex;
+  final int? totalDurationMinutes;
+  final int? listenedDurationMinutes;
+  final int? lentAt;
+  final int? remindAfterDays;
   final int spineColorHex;
   final int spineTextHex;
   final double? rating;
@@ -525,6 +605,11 @@ class Book extends DataClass implements Insertable<Book> {
       this.customSpinePath,
       this.pdfPath,
       required this.lastReadPage,
+      this.lastReadParagraphIndex,
+      this.totalDurationMinutes,
+      this.listenedDurationMinutes,
+      this.lentAt,
+      this.remindAfterDays,
       required this.spineColorHex,
       required this.spineTextHex,
       this.rating,
@@ -582,6 +667,21 @@ class Book extends DataClass implements Insertable<Book> {
       map['pdf_path'] = Variable<String>(pdfPath);
     }
     map['last_read_page'] = Variable<int>(lastReadPage);
+    if (!nullToAbsent || lastReadParagraphIndex != null) {
+      map['last_read_paragraph_index'] = Variable<int>(lastReadParagraphIndex);
+    }
+    if (!nullToAbsent || totalDurationMinutes != null) {
+      map['total_duration_minutes'] = Variable<int>(totalDurationMinutes);
+    }
+    if (!nullToAbsent || listenedDurationMinutes != null) {
+      map['listened_duration_minutes'] = Variable<int>(listenedDurationMinutes);
+    }
+    if (!nullToAbsent || lentAt != null) {
+      map['lent_at'] = Variable<int>(lentAt);
+    }
+    if (!nullToAbsent || remindAfterDays != null) {
+      map['remind_after_days'] = Variable<int>(remindAfterDays);
+    }
     map['spine_color_hex'] = Variable<int>(spineColorHex);
     map['spine_text_hex'] = Variable<int>(spineTextHex);
     if (!nullToAbsent || rating != null) {
@@ -654,6 +754,20 @@ class Book extends DataClass implements Insertable<Book> {
           ? const Value.absent()
           : Value(pdfPath),
       lastReadPage: Value(lastReadPage),
+      lastReadParagraphIndex: lastReadParagraphIndex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastReadParagraphIndex),
+      totalDurationMinutes: totalDurationMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(totalDurationMinutes),
+      listenedDurationMinutes: listenedDurationMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(listenedDurationMinutes),
+      lentAt:
+          lentAt == null && nullToAbsent ? const Value.absent() : Value(lentAt),
+      remindAfterDays: remindAfterDays == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remindAfterDays),
       spineColorHex: Value(spineColorHex),
       spineTextHex: Value(spineTextHex),
       rating:
@@ -704,6 +818,14 @@ class Book extends DataClass implements Insertable<Book> {
       customSpinePath: serializer.fromJson<String?>(json['customSpinePath']),
       pdfPath: serializer.fromJson<String?>(json['pdfPath']),
       lastReadPage: serializer.fromJson<int>(json['lastReadPage']),
+      lastReadParagraphIndex:
+          serializer.fromJson<int?>(json['lastReadParagraphIndex']),
+      totalDurationMinutes:
+          serializer.fromJson<int?>(json['totalDurationMinutes']),
+      listenedDurationMinutes:
+          serializer.fromJson<int?>(json['listenedDurationMinutes']),
+      lentAt: serializer.fromJson<int?>(json['lentAt']),
+      remindAfterDays: serializer.fromJson<int?>(json['remindAfterDays']),
       spineColorHex: serializer.fromJson<int>(json['spineColorHex']),
       spineTextHex: serializer.fromJson<int>(json['spineTextHex']),
       rating: serializer.fromJson<double?>(json['rating']),
@@ -740,6 +862,12 @@ class Book extends DataClass implements Insertable<Book> {
       'customSpinePath': serializer.toJson<String?>(customSpinePath),
       'pdfPath': serializer.toJson<String?>(pdfPath),
       'lastReadPage': serializer.toJson<int>(lastReadPage),
+      'lastReadParagraphIndex': serializer.toJson<int?>(lastReadParagraphIndex),
+      'totalDurationMinutes': serializer.toJson<int?>(totalDurationMinutes),
+      'listenedDurationMinutes':
+          serializer.toJson<int?>(listenedDurationMinutes),
+      'lentAt': serializer.toJson<int?>(lentAt),
+      'remindAfterDays': serializer.toJson<int?>(remindAfterDays),
       'spineColorHex': serializer.toJson<int>(spineColorHex),
       'spineTextHex': serializer.toJson<int>(spineTextHex),
       'rating': serializer.toJson<double?>(rating),
@@ -774,6 +902,11 @@ class Book extends DataClass implements Insertable<Book> {
           Value<String?> customSpinePath = const Value.absent(),
           Value<String?> pdfPath = const Value.absent(),
           int? lastReadPage,
+          Value<int?> lastReadParagraphIndex = const Value.absent(),
+          Value<int?> totalDurationMinutes = const Value.absent(),
+          Value<int?> listenedDurationMinutes = const Value.absent(),
+          Value<int?> lentAt = const Value.absent(),
+          Value<int?> remindAfterDays = const Value.absent(),
           int? spineColorHex,
           int? spineTextHex,
           Value<double?> rating = const Value.absent(),
@@ -808,6 +941,19 @@ class Book extends DataClass implements Insertable<Book> {
             : this.customSpinePath,
         pdfPath: pdfPath.present ? pdfPath.value : this.pdfPath,
         lastReadPage: lastReadPage ?? this.lastReadPage,
+        lastReadParagraphIndex: lastReadParagraphIndex.present
+            ? lastReadParagraphIndex.value
+            : this.lastReadParagraphIndex,
+        totalDurationMinutes: totalDurationMinutes.present
+            ? totalDurationMinutes.value
+            : this.totalDurationMinutes,
+        listenedDurationMinutes: listenedDurationMinutes.present
+            ? listenedDurationMinutes.value
+            : this.listenedDurationMinutes,
+        lentAt: lentAt.present ? lentAt.value : this.lentAt,
+        remindAfterDays: remindAfterDays.present
+            ? remindAfterDays.value
+            : this.remindAfterDays,
         spineColorHex: spineColorHex ?? this.spineColorHex,
         spineTextHex: spineTextHex ?? this.spineTextHex,
         rating: rating.present ? rating.value : this.rating,
@@ -856,6 +1002,19 @@ class Book extends DataClass implements Insertable<Book> {
       lastReadPage: data.lastReadPage.present
           ? data.lastReadPage.value
           : this.lastReadPage,
+      lastReadParagraphIndex: data.lastReadParagraphIndex.present
+          ? data.lastReadParagraphIndex.value
+          : this.lastReadParagraphIndex,
+      totalDurationMinutes: data.totalDurationMinutes.present
+          ? data.totalDurationMinutes.value
+          : this.totalDurationMinutes,
+      listenedDurationMinutes: data.listenedDurationMinutes.present
+          ? data.listenedDurationMinutes.value
+          : this.listenedDurationMinutes,
+      lentAt: data.lentAt.present ? data.lentAt.value : this.lentAt,
+      remindAfterDays: data.remindAfterDays.present
+          ? data.remindAfterDays.value
+          : this.remindAfterDays,
       spineColorHex: data.spineColorHex.present
           ? data.spineColorHex.value
           : this.spineColorHex,
@@ -904,6 +1063,11 @@ class Book extends DataClass implements Insertable<Book> {
           ..write('customSpinePath: $customSpinePath, ')
           ..write('pdfPath: $pdfPath, ')
           ..write('lastReadPage: $lastReadPage, ')
+          ..write('lastReadParagraphIndex: $lastReadParagraphIndex, ')
+          ..write('totalDurationMinutes: $totalDurationMinutes, ')
+          ..write('listenedDurationMinutes: $listenedDurationMinutes, ')
+          ..write('lentAt: $lentAt, ')
+          ..write('remindAfterDays: $remindAfterDays, ')
           ..write('spineColorHex: $spineColorHex, ')
           ..write('spineTextHex: $spineTextHex, ')
           ..write('rating: $rating, ')
@@ -940,6 +1104,11 @@ class Book extends DataClass implements Insertable<Book> {
         customSpinePath,
         pdfPath,
         lastReadPage,
+        lastReadParagraphIndex,
+        totalDurationMinutes,
+        listenedDurationMinutes,
+        lentAt,
+        remindAfterDays,
         spineColorHex,
         spineTextHex,
         rating,
@@ -975,6 +1144,11 @@ class Book extends DataClass implements Insertable<Book> {
           other.customSpinePath == this.customSpinePath &&
           other.pdfPath == this.pdfPath &&
           other.lastReadPage == this.lastReadPage &&
+          other.lastReadParagraphIndex == this.lastReadParagraphIndex &&
+          other.totalDurationMinutes == this.totalDurationMinutes &&
+          other.listenedDurationMinutes == this.listenedDurationMinutes &&
+          other.lentAt == this.lentAt &&
+          other.remindAfterDays == this.remindAfterDays &&
           other.spineColorHex == this.spineColorHex &&
           other.spineTextHex == this.spineTextHex &&
           other.rating == this.rating &&
@@ -1008,6 +1182,11 @@ class BooksCompanion extends UpdateCompanion<Book> {
   final Value<String?> customSpinePath;
   final Value<String?> pdfPath;
   final Value<int> lastReadPage;
+  final Value<int?> lastReadParagraphIndex;
+  final Value<int?> totalDurationMinutes;
+  final Value<int?> listenedDurationMinutes;
+  final Value<int?> lentAt;
+  final Value<int?> remindAfterDays;
   final Value<int> spineColorHex;
   final Value<int> spineTextHex;
   final Value<double?> rating;
@@ -1040,6 +1219,11 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.customSpinePath = const Value.absent(),
     this.pdfPath = const Value.absent(),
     this.lastReadPage = const Value.absent(),
+    this.lastReadParagraphIndex = const Value.absent(),
+    this.totalDurationMinutes = const Value.absent(),
+    this.listenedDurationMinutes = const Value.absent(),
+    this.lentAt = const Value.absent(),
+    this.remindAfterDays = const Value.absent(),
     this.spineColorHex = const Value.absent(),
     this.spineTextHex = const Value.absent(),
     this.rating = const Value.absent(),
@@ -1073,6 +1257,11 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.customSpinePath = const Value.absent(),
     this.pdfPath = const Value.absent(),
     this.lastReadPage = const Value.absent(),
+    this.lastReadParagraphIndex = const Value.absent(),
+    this.totalDurationMinutes = const Value.absent(),
+    this.listenedDurationMinutes = const Value.absent(),
+    this.lentAt = const Value.absent(),
+    this.remindAfterDays = const Value.absent(),
     required int spineColorHex,
     required int spineTextHex,
     this.rating = const Value.absent(),
@@ -1113,6 +1302,11 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Expression<String>? customSpinePath,
     Expression<String>? pdfPath,
     Expression<int>? lastReadPage,
+    Expression<int>? lastReadParagraphIndex,
+    Expression<int>? totalDurationMinutes,
+    Expression<int>? listenedDurationMinutes,
+    Expression<int>? lentAt,
+    Expression<int>? remindAfterDays,
     Expression<int>? spineColorHex,
     Expression<int>? spineTextHex,
     Expression<double>? rating,
@@ -1146,6 +1340,14 @@ class BooksCompanion extends UpdateCompanion<Book> {
       if (customSpinePath != null) 'custom_spine_path': customSpinePath,
       if (pdfPath != null) 'pdf_path': pdfPath,
       if (lastReadPage != null) 'last_read_page': lastReadPage,
+      if (lastReadParagraphIndex != null)
+        'last_read_paragraph_index': lastReadParagraphIndex,
+      if (totalDurationMinutes != null)
+        'total_duration_minutes': totalDurationMinutes,
+      if (listenedDurationMinutes != null)
+        'listened_duration_minutes': listenedDurationMinutes,
+      if (lentAt != null) 'lent_at': lentAt,
+      if (remindAfterDays != null) 'remind_after_days': remindAfterDays,
       if (spineColorHex != null) 'spine_color_hex': spineColorHex,
       if (spineTextHex != null) 'spine_text_hex': spineTextHex,
       if (rating != null) 'rating': rating,
@@ -1181,6 +1383,11 @@ class BooksCompanion extends UpdateCompanion<Book> {
       Value<String?>? customSpinePath,
       Value<String?>? pdfPath,
       Value<int>? lastReadPage,
+      Value<int?>? lastReadParagraphIndex,
+      Value<int?>? totalDurationMinutes,
+      Value<int?>? listenedDurationMinutes,
+      Value<int?>? lentAt,
+      Value<int?>? remindAfterDays,
       Value<int>? spineColorHex,
       Value<int>? spineTextHex,
       Value<double?>? rating,
@@ -1213,6 +1420,13 @@ class BooksCompanion extends UpdateCompanion<Book> {
       customSpinePath: customSpinePath ?? this.customSpinePath,
       pdfPath: pdfPath ?? this.pdfPath,
       lastReadPage: lastReadPage ?? this.lastReadPage,
+      lastReadParagraphIndex:
+          lastReadParagraphIndex ?? this.lastReadParagraphIndex,
+      totalDurationMinutes: totalDurationMinutes ?? this.totalDurationMinutes,
+      listenedDurationMinutes:
+          listenedDurationMinutes ?? this.listenedDurationMinutes,
+      lentAt: lentAt ?? this.lentAt,
+      remindAfterDays: remindAfterDays ?? this.remindAfterDays,
       spineColorHex: spineColorHex ?? this.spineColorHex,
       spineTextHex: spineTextHex ?? this.spineTextHex,
       rating: rating ?? this.rating,
@@ -1288,6 +1502,23 @@ class BooksCompanion extends UpdateCompanion<Book> {
     if (lastReadPage.present) {
       map['last_read_page'] = Variable<int>(lastReadPage.value);
     }
+    if (lastReadParagraphIndex.present) {
+      map['last_read_paragraph_index'] =
+          Variable<int>(lastReadParagraphIndex.value);
+    }
+    if (totalDurationMinutes.present) {
+      map['total_duration_minutes'] = Variable<int>(totalDurationMinutes.value);
+    }
+    if (listenedDurationMinutes.present) {
+      map['listened_duration_minutes'] =
+          Variable<int>(listenedDurationMinutes.value);
+    }
+    if (lentAt.present) {
+      map['lent_at'] = Variable<int>(lentAt.value);
+    }
+    if (remindAfterDays.present) {
+      map['remind_after_days'] = Variable<int>(remindAfterDays.value);
+    }
     if (spineColorHex.present) {
       map['spine_color_hex'] = Variable<int>(spineColorHex.value);
     }
@@ -1349,6 +1580,11 @@ class BooksCompanion extends UpdateCompanion<Book> {
           ..write('customSpinePath: $customSpinePath, ')
           ..write('pdfPath: $pdfPath, ')
           ..write('lastReadPage: $lastReadPage, ')
+          ..write('lastReadParagraphIndex: $lastReadParagraphIndex, ')
+          ..write('totalDurationMinutes: $totalDurationMinutes, ')
+          ..write('listenedDurationMinutes: $listenedDurationMinutes, ')
+          ..write('lentAt: $lentAt, ')
+          ..write('remindAfterDays: $remindAfterDays, ')
           ..write('spineColorHex: $spineColorHex, ')
           ..write('spineTextHex: $spineTextHex, ')
           ..write('rating: $rating, ')
@@ -3222,6 +3458,11 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   Value<String?> customSpinePath,
   Value<String?> pdfPath,
   Value<int> lastReadPage,
+  Value<int?> lastReadParagraphIndex,
+  Value<int?> totalDurationMinutes,
+  Value<int?> listenedDurationMinutes,
+  Value<int?> lentAt,
+  Value<int?> remindAfterDays,
   required int spineColorHex,
   required int spineTextHex,
   Value<double?> rating,
@@ -3255,6 +3496,11 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<String?> customSpinePath,
   Value<String?> pdfPath,
   Value<int> lastReadPage,
+  Value<int?> lastReadParagraphIndex,
+  Value<int?> totalDurationMinutes,
+  Value<int?> listenedDurationMinutes,
+  Value<int?> lentAt,
+  Value<int?> remindAfterDays,
   Value<int> spineColorHex,
   Value<int> spineTextHex,
   Value<double?> rating,
@@ -3398,6 +3644,25 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<int> get lastReadPage => $composableBuilder(
       column: $table.lastReadPage, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get lastReadParagraphIndex => $composableBuilder(
+      column: $table.lastReadParagraphIndex,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get totalDurationMinutes => $composableBuilder(
+      column: $table.totalDurationMinutes,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get listenedDurationMinutes => $composableBuilder(
+      column: $table.listenedDurationMinutes,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get lentAt => $composableBuilder(
+      column: $table.lentAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get remindAfterDays => $composableBuilder(
+      column: $table.remindAfterDays,
+      builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get spineColorHex => $composableBuilder(
       column: $table.spineColorHex, builder: (column) => ColumnFilters(column));
@@ -3587,6 +3852,25 @@ class $$BooksTableOrderingComposer
       column: $table.lastReadPage,
       builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get lastReadParagraphIndex => $composableBuilder(
+      column: $table.lastReadParagraphIndex,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get totalDurationMinutes => $composableBuilder(
+      column: $table.totalDurationMinutes,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get listenedDurationMinutes => $composableBuilder(
+      column: $table.listenedDurationMinutes,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get lentAt => $composableBuilder(
+      column: $table.lentAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get remindAfterDays => $composableBuilder(
+      column: $table.remindAfterDays,
+      builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get spineColorHex => $composableBuilder(
       column: $table.spineColorHex,
       builder: (column) => ColumnOrderings(column));
@@ -3691,6 +3975,21 @@ class $$BooksTableAnnotationComposer
 
   GeneratedColumn<int> get lastReadPage => $composableBuilder(
       column: $table.lastReadPage, builder: (column) => column);
+
+  GeneratedColumn<int> get lastReadParagraphIndex => $composableBuilder(
+      column: $table.lastReadParagraphIndex, builder: (column) => column);
+
+  GeneratedColumn<int> get totalDurationMinutes => $composableBuilder(
+      column: $table.totalDurationMinutes, builder: (column) => column);
+
+  GeneratedColumn<int> get listenedDurationMinutes => $composableBuilder(
+      column: $table.listenedDurationMinutes, builder: (column) => column);
+
+  GeneratedColumn<int> get lentAt =>
+      $composableBuilder(column: $table.lentAt, builder: (column) => column);
+
+  GeneratedColumn<int> get remindAfterDays => $composableBuilder(
+      column: $table.remindAfterDays, builder: (column) => column);
 
   GeneratedColumn<int> get spineColorHex => $composableBuilder(
       column: $table.spineColorHex, builder: (column) => column);
@@ -3856,6 +4155,11 @@ class $$BooksTableTableManager extends RootTableManager<
             Value<String?> customSpinePath = const Value.absent(),
             Value<String?> pdfPath = const Value.absent(),
             Value<int> lastReadPage = const Value.absent(),
+            Value<int?> lastReadParagraphIndex = const Value.absent(),
+            Value<int?> totalDurationMinutes = const Value.absent(),
+            Value<int?> listenedDurationMinutes = const Value.absent(),
+            Value<int?> lentAt = const Value.absent(),
+            Value<int?> remindAfterDays = const Value.absent(),
             Value<int> spineColorHex = const Value.absent(),
             Value<int> spineTextHex = const Value.absent(),
             Value<double?> rating = const Value.absent(),
@@ -3889,6 +4193,11 @@ class $$BooksTableTableManager extends RootTableManager<
             customSpinePath: customSpinePath,
             pdfPath: pdfPath,
             lastReadPage: lastReadPage,
+            lastReadParagraphIndex: lastReadParagraphIndex,
+            totalDurationMinutes: totalDurationMinutes,
+            listenedDurationMinutes: listenedDurationMinutes,
+            lentAt: lentAt,
+            remindAfterDays: remindAfterDays,
             spineColorHex: spineColorHex,
             spineTextHex: spineTextHex,
             rating: rating,
@@ -3922,6 +4231,11 @@ class $$BooksTableTableManager extends RootTableManager<
             Value<String?> customSpinePath = const Value.absent(),
             Value<String?> pdfPath = const Value.absent(),
             Value<int> lastReadPage = const Value.absent(),
+            Value<int?> lastReadParagraphIndex = const Value.absent(),
+            Value<int?> totalDurationMinutes = const Value.absent(),
+            Value<int?> listenedDurationMinutes = const Value.absent(),
+            Value<int?> lentAt = const Value.absent(),
+            Value<int?> remindAfterDays = const Value.absent(),
             required int spineColorHex,
             required int spineTextHex,
             Value<double?> rating = const Value.absent(),
@@ -3955,6 +4269,11 @@ class $$BooksTableTableManager extends RootTableManager<
             customSpinePath: customSpinePath,
             pdfPath: pdfPath,
             lastReadPage: lastReadPage,
+            lastReadParagraphIndex: lastReadParagraphIndex,
+            totalDurationMinutes: totalDurationMinutes,
+            listenedDurationMinutes: listenedDurationMinutes,
+            lentAt: lentAt,
+            remindAfterDays: remindAfterDays,
             spineColorHex: spineColorHex,
             spineTextHex: spineTextHex,
             rating: rating,

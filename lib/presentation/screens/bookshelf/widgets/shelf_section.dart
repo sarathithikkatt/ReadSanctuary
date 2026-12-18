@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/constants/shelf_props.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../data/local/database.dart';
 import '../../../../data/services/custom_props_service.dart';
 import '../../../../data/services/revenuecat_service.dart';
@@ -38,12 +40,32 @@ class ShelfSection extends ConsumerStatefulWidget {
 
 class _ShelfSectionState extends ConsumerState<ShelfSection> {
   late final Stream<List<ShelfItemWithBook>> _itemsStream;
+  String _lightingStyleId = 'none';
 
   @override
   void initState() {
     super.initState();
     // High-performance joined stream (eliminates N+1 database queries)
     _itemsStream = widget.shelfDao.watchItemsWithBooksForShelf(widget.shelf.id);
+    _loadShelfLighting();
+  }
+
+  Future<void> _loadShelfLighting() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('shelf_lighting_${widget.shelf.id}');
+      if (saved != null && mounted) {
+        setState(() => _lightingStyleId = saved);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveShelfLighting(String styleId) async {
+    setState(() => _lightingStyleId = styleId);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('shelf_lighting_${widget.shelf.id}', styleId);
+    } catch (_) {}
   }
 
   @override
@@ -70,6 +92,7 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
               shelfName: widget.shelf.name,
               woodThemeId: widget.shelf.woodThemeId,
               wallThemeId: widget.shelf.wallThemeId,
+              lightingStyleId: _lightingStyleId,
               items: itemWidgets,
               isReorderable: widget.isReorderable,
               onReorder: (oldIdx, newIdx) =>
@@ -164,6 +187,14 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
                 ),
               ),
               PopupMenuItem(
+                value: 'shelf_lighting',
+                child: ListTile(
+                  leading: Icon(Icons.lightbulb_outline),
+                  title: Text('Shelf Lighting'),
+                  dense: true,
+                ),
+              ),
+              PopupMenuItem(
                 value: 'delete',
                 child: ListTile(
                   leading: Icon(Icons.delete_outline, color: Colors.red),
@@ -191,15 +222,23 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
         widgets.add(ShelfPropWidget(
           key: ValueKey(item.id),
           propAssetId: item.propAssetId!,
-          onTap: () => _showPropOptions(context, item),
-          onLongPress: () => _showPropOptions(context, item),
+          onTap: widget.isReorderable
+              ? null
+              : () => _showPropOptions(context, item),
+          onLongPress: widget.isReorderable
+              ? null
+              : () => _showPropOptions(context, item),
         ));
       } else if (item.itemType == 'gap') {
         widgets.add(ShelfPropWidget(
           key: ValueKey(item.id),
           propAssetId: 'gap',
-          onTap: () => _showPropOptions(context, item),
-          onLongPress: () => _showPropOptions(context, item),
+          onTap: widget.isReorderable
+              ? null
+              : () => _showPropOptions(context, item),
+          onLongPress: widget.isReorderable
+              ? null
+              : () => _showPropOptions(context, item),
         ));
       } else if (book != null) {
         void openDetail() {
@@ -214,30 +253,34 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
           Interactive3dBookViewer.show(context, book: book);
         }
 
+        final authorsList = Formatters.parseAuthors(book.authors);
         if (item.displayMode == 'spine') {
           widgets.add(BookSpine25DWidget(
             key: ValueKey(item.id),
             id: book.id,
             title: book.title,
+            authors: authorsList,
             pageCount: book.pageCount,
             format: book.format,
             spineColorHex: book.spineColorHex,
             spineTextHex: book.spineTextHex,
             customSpineAbsolutePath: book.customSpinePath,
-            onTap: openDetail,
-            onLongPress: open3dInspect,
+            coverPath: book.coverPath,
+            onTap: widget.isReorderable ? null : openDetail,
+            onLongPress: widget.isReorderable ? null : open3dInspect,
           ));
         } else {
           widgets.add(BookCoverTiltWidget(
             key: ValueKey(item.id),
             id: book.id,
             title: book.title,
+            authors: authorsList,
             coverUrl: book.coverPath,
             spineColorHex: book.spineColorHex,
             spineTextHex: book.spineTextHex,
             displayMode: item.displayMode,
-            onTap: openDetail,
-            onLongPress: open3dInspect,
+            onTap: widget.isReorderable ? null : openDetail,
+            onLongPress: widget.isReorderable ? null : open3dInspect,
           ));
         }
       }
@@ -274,7 +317,13 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
       }
     }
 
-    final remove = await showModalBottomSheet<bool>(
+    final allShelves = await widget.shelfDao.getAllShelves();
+    final otherShelves =
+        allShelves.where((s) => s.id != widget.shelf.id).toList();
+
+    if (!context.mounted) return;
+
+    final action = await showModalBottomSheet<dynamic>(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -318,13 +367,25 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
                 ),
               ),
               const Divider(),
+              if (otherShelves.isNotEmpty) ...[
+                ListTile(
+                  leading: const Icon(Icons.drive_file_move_outlined,
+                      color: AppColors.primaryBurgundy),
+                  title: const Text('Move to Another Shelf',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: const Text(
+                      'Transfer this decoration to another collection'),
+                  onTap: () => Navigator.of(ctx).pop('move'),
+                ),
+                const Divider(),
+              ],
               ListTile(
                 leading: const Icon(Icons.delete_outline, color: Colors.red),
                 title: const Text('Remove from Shelf',
                     style: TextStyle(
                         color: Colors.red, fontWeight: FontWeight.w600)),
                 subtitle: const Text('Clears this item from the current shelf'),
-                onTap: () => Navigator.of(ctx).pop(true),
+                onTap: () => Navigator.of(ctx).pop('delete'),
               ),
             ],
           ),
@@ -332,7 +393,52 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
       ),
     );
 
-    if (remove == true && context.mounted) {
+    if (!context.mounted) return;
+
+    if (action == 'move') {
+      final targetShelf = await showDialog<Shelf>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: Text('Move "$title"'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: otherShelves.length,
+              itemBuilder: (ctx, index) {
+                final target = otherShelves[index];
+                return ListTile(
+                  leading: const Icon(Icons.shelves,
+                      color: AppColors.primaryBurgundy),
+                  title: Text(target.name,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  onTap: () => Navigator.of(dialogCtx).pop(target),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogCtx).pop(null),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+
+      if (targetShelf != null && context.mounted) {
+        await widget.shelfDao.moveShelfItem(item.id, targetShelf.id);
+        ShelfWidgetService(shelfDao: widget.shelfDao).updateWidget();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Moved "$title" to "${targetShelf.name}"'),
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
+      }
+    } else if (action == true || action == 'delete') {
       await widget.shelfDao.deleteShelfItem(item.id);
       ShelfWidgetService(shelfDao: widget.shelfDao).updateWidget();
       if (context.mounted) {
@@ -389,6 +495,17 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
           isProUser: isProForWall,
         );
         ShelfWidgetService(shelfDao: widget.shelfDao).updateWidget();
+        break;
+      case 'shelf_lighting':
+        final isProForLight = ref.read(isProUserProvider);
+        final selected = await ShelfThemeDialogs.showShelfLightingDialog(
+          context: context,
+          currentLightingId: _lightingStyleId,
+          isProUser: isProForLight,
+        );
+        if (selected != null) {
+          await _saveShelfLighting(selected);
+        }
         break;
       case 'delete':
         await ShelfThemeDialogs.showDeleteShelfDialog(

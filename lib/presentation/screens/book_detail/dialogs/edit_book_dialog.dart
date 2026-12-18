@@ -3,24 +3,37 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/constants/book_formats.dart';
 import '../../../../core/constants/reading_statuses.dart';
+import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/image_storage_helper.dart';
 import '../../../../data/local/database.dart';
+import '../../../../data/services/lending_reminder_service.dart';
 
-/// Modal dialog for editing book metadata: title, subtitle/borrower, page count, format, status, series, rating.
+/// Modal dialog for editing book metadata: title, subtitle/borrower, page count or audiobook duration, format, status, lending reminder, series, rating.
 class EditBookDialog extends StatefulWidget {
   final Book book;
   final BookDao bookDao;
+  final LendingReminderService? reminderService;
 
   const EditBookDialog({
     super.key,
     required this.book,
     required this.bookDao,
+    this.reminderService,
   });
 
-  static Future<void> show(BuildContext context, Book book, BookDao bookDao) {
+  static Future<void> show(
+    BuildContext context,
+    Book book,
+    BookDao bookDao, {
+    LendingReminderService? reminderService,
+  }) {
     return showDialog(
       context: context,
-      builder: (context) => EditBookDialog(book: book, bookDao: bookDao),
+      builder: (context) => EditBookDialog(
+        book: book,
+        bookDao: bookDao,
+        reminderService: reminderService,
+      ),
     );
   }
 
@@ -32,6 +45,9 @@ class _EditBookDialogState extends State<EditBookDialog> {
   late final TextEditingController _titleCtrl;
   late final TextEditingController _subtitleCtrl;
   late final TextEditingController _pageCtrl;
+  late final TextEditingController _totalDurationCtrl;
+  late final TextEditingController _listenedDurationCtrl;
+  late final TextEditingController _remindDaysCtrl;
   late final TextEditingController _seriesNameCtrl;
   late final TextEditingController _seriesIdxCtrl;
 
@@ -44,6 +60,7 @@ class _EditBookDialogState extends State<EditBookDialog> {
 
   late String _status;
   late String _format;
+  int? _lentAt;
   String? _pdfPath;
 
   @override
@@ -52,6 +69,19 @@ class _EditBookDialogState extends State<EditBookDialog> {
     _titleCtrl = TextEditingController(text: widget.book.title);
     _subtitleCtrl = TextEditingController(text: widget.book.subtitle ?? '');
     _pageCtrl = TextEditingController(text: '${widget.book.pageCount}');
+    _totalDurationCtrl = TextEditingController(
+      text: widget.book.totalDurationMinutes != null
+          ? Formatters.formatHhMm(widget.book.totalDurationMinutes)
+          : '',
+    );
+    _listenedDurationCtrl = TextEditingController(
+      text: widget.book.listenedDurationMinutes != null
+          ? Formatters.formatHhMm(widget.book.listenedDurationMinutes)
+          : '',
+    );
+    _remindDaysCtrl = TextEditingController(
+      text: widget.book.remindAfterDays?.toString() ?? '',
+    );
     _seriesNameCtrl = TextEditingController(text: widget.book.seriesName ?? '');
     _seriesIdxCtrl = TextEditingController(
       text: widget.book.seriesIndex != null ? '${widget.book.seriesIndex}' : '',
@@ -67,6 +97,7 @@ class _EditBookDialogState extends State<EditBookDialog> {
         _ratingPacing > 0);
     _status = widget.book.status;
     _format = widget.book.format;
+    _lentAt = widget.book.lentAt;
     _pdfPath = widget.book.pdfPath;
   }
 
@@ -75,6 +106,9 @@ class _EditBookDialogState extends State<EditBookDialog> {
     _titleCtrl.dispose();
     _subtitleCtrl.dispose();
     _pageCtrl.dispose();
+    _totalDurationCtrl.dispose();
+    _listenedDurationCtrl.dispose();
+    _remindDaysCtrl.dispose();
     _seriesNameCtrl.dispose();
     _seriesIdxCtrl.dispose();
     super.dispose();
@@ -82,41 +116,66 @@ class _EditBookDialogState extends State<EditBookDialog> {
 
   Future<void> _save() async {
     final now = DateTime.now().millisecondsSinceEpoch;
-    final pages = int.tryParse(_pageCtrl.text.trim()) ?? widget.book.pageCount;
+    final isAudiobook = _format == BookFormat.audiobook.id;
+    final pages = isAudiobook
+        ? widget.book.pageCount
+        : (int.tryParse(_pageCtrl.text.trim()) ?? widget.book.pageCount);
+    final totalMinutes = isAudiobook
+        ? (Formatters.parseHhMm(_totalDurationCtrl.text) ??
+            widget.book.totalDurationMinutes)
+        : widget.book.totalDurationMinutes;
+    final listenedMinutes = isAudiobook
+        ? (Formatters.parseHhMm(_listenedDurationCtrl.text) ??
+            widget.book.listenedDurationMinutes)
+        : widget.book.listenedDurationMinutes;
+    final isLent = _status == ReadingStatus.lent.id;
+    final effectiveLentAt = isLent ? (_lentAt ?? widget.book.lentAt ?? now) : null;
+    final effectiveRemindDays = isLent
+        ? int.tryParse(_remindDaysCtrl.text.trim())
+        : null;
     final seriesIdx = double.tryParse(_seriesIdxCtrl.text.trim());
 
-    await widget.bookDao.updateBook(
-      widget.book.copyWith(
-        title: _titleCtrl.text.trim().isNotEmpty
-            ? _titleCtrl.text.trim()
-            : widget.book.title,
-        subtitle: drift.Value(
-          _subtitleCtrl.text.trim().isNotEmpty
-              ? _subtitleCtrl.text.trim()
-              : null,
-        ),
-        pageCount: pages,
-        format: _format,
-        status: _status,
-        finishedAt: _status == 'finished'
-            ? drift.Value(widget.book.finishedAt ?? now)
-            : const drift.Value(null),
-        rating: drift.Value(_rating > 0 ? _rating : null),
-        ratingPlot: drift.Value(_ratingPlot > 0 ? _ratingPlot : null),
-        ratingCharacters:
-            drift.Value(_ratingCharacters > 0 ? _ratingCharacters : null),
-        ratingWriting: drift.Value(_ratingWriting > 0 ? _ratingWriting : null),
-        ratingPacing: drift.Value(_ratingPacing > 0 ? _ratingPacing : null),
-        seriesName: drift.Value(
-          _seriesNameCtrl.text.trim().isNotEmpty
-              ? _seriesNameCtrl.text.trim()
-              : null,
-        ),
-        seriesIndex: drift.Value(seriesIdx),
-        pdfPath: drift.Value(_pdfPath),
-        updatedAt: now,
+    final updatedBook = widget.book.copyWith(
+      title: _titleCtrl.text.trim().isNotEmpty
+          ? _titleCtrl.text.trim()
+          : widget.book.title,
+      subtitle: drift.Value(
+        _subtitleCtrl.text.trim().isNotEmpty
+            ? _subtitleCtrl.text.trim()
+            : null,
       ),
+      pageCount: pages,
+      format: _format,
+      status: _status,
+      finishedAt: _status == 'finished'
+          ? drift.Value(widget.book.finishedAt ?? now)
+          : const drift.Value(null),
+      totalDurationMinutes: drift.Value(totalMinutes),
+      listenedDurationMinutes: drift.Value(listenedMinutes),
+      lentAt: drift.Value(effectiveLentAt),
+      remindAfterDays: drift.Value(effectiveRemindDays),
+      rating: drift.Value(_rating > 0 ? _rating : null),
+      ratingPlot: drift.Value(_ratingPlot > 0 ? _ratingPlot : null),
+      ratingCharacters:
+          drift.Value(_ratingCharacters > 0 ? _ratingCharacters : null),
+      ratingWriting: drift.Value(_ratingWriting > 0 ? _ratingWriting : null),
+      ratingPacing: drift.Value(_ratingPacing > 0 ? _ratingPacing : null),
+      seriesName: drift.Value(
+        _seriesNameCtrl.text.trim().isNotEmpty
+            ? _seriesNameCtrl.text.trim()
+            : null,
+      ),
+      seriesIndex: drift.Value(seriesIdx),
+      pdfPath: drift.Value(_pdfPath),
+      updatedAt: now,
     );
+
+    await widget.bookDao.updateBook(updatedBook);
+
+    try {
+      final reminder = widget.reminderService ?? LendingReminderService();
+      await reminder.syncForBook(updatedBook);
+    } catch (_) {}
 
     if (mounted) Navigator.of(context).pop();
   }
@@ -140,20 +199,35 @@ class _EditBookDialogState extends State<EditBookDialog> {
   }
 
   Widget _buildSubRatingSlider(
-      String label, double value, ValueChanged<double> onChanged) {
+      IconData icon, String label, double value, ValueChanged<double> onChanged) {
     return Column(
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(label, style: const TextStyle(fontSize: 13)),
-            Text(
-              value > 0 ? '${value.toStringAsFixed(2)} ★' : '—',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: value > 0 ? Colors.amber.shade800 : Colors.grey,
-              ),
+            Row(
+              children: [
+                Icon(icon, size: 15, color: Colors.grey.shade700),
+                const SizedBox(width: 6),
+                Text(label, style: const TextStyle(fontSize: 13, fontFamily: 'Roboto')),
+              ],
+            ),
+            Row(
+              children: [
+                Text(
+                  value > 0 ? value.toStringAsFixed(2) : '—',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: value > 0 ? Colors.amber.shade800 : Colors.grey,
+                    fontFamily: 'Roboto',
+                  ),
+                ),
+                if (value > 0) ...[
+                  const SizedBox(width: 3),
+                  const Icon(Icons.star, size: 13, color: Colors.amber),
+                ],
+              ],
             ),
           ],
         ),
@@ -174,6 +248,7 @@ class _EditBookDialogState extends State<EditBookDialog> {
     return AlertDialog(
       title: const Text('Edit Book Details'),
       content: SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -182,11 +257,41 @@ class _EditBookDialogState extends State<EditBookDialog> {
               decoration: const InputDecoration(labelText: 'Title'),
             ),
             const SizedBox(height: 12),
-            TextField(
-              controller: _pageCtrl,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Page Count'),
-            ),
+            if (_format == BookFormat.audiobook.id)
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const Key('audiobook_total_duration_field'),
+                      controller: _totalDurationCtrl,
+                      keyboardType: TextInputType.datetime,
+                      decoration: const InputDecoration(
+                        labelText: 'Total Duration (hh:mm)',
+                        hintText: 'e.g. 08:30',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      key: const Key('audiobook_listened_duration_field'),
+                      controller: _listenedDurationCtrl,
+                      keyboardType: TextInputType.datetime,
+                      decoration: const InputDecoration(
+                        labelText: 'Listened (hh:mm)',
+                        hintText: 'e.g. 02:15',
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            else
+              TextField(
+                key: const Key('book_page_count_field'),
+                controller: _pageCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Page Count'),
+              ),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -204,8 +309,10 @@ class _EditBookDialogState extends State<EditBookDialog> {
                     controller: _seriesIdxCtrl,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    decoration:
-                        const InputDecoration(labelText: 'Vol # (e.g. 1.5)'),
+                    decoration: const InputDecoration(
+                      labelText: 'Vol #',
+                      hintText: '1.5',
+                    ),
                   ),
                 ),
               ],
@@ -231,7 +338,17 @@ class _EditBookDialogState extends State<EditBookDialog> {
                       DropdownMenuItem(value: s.id, child: Text(s.label)))
                   .toList(),
               onChanged: (val) {
-                if (val != null) setState(() => _status = val);
+                if (val != null) {
+                  setState(() {
+                    _status = val;
+                    if (val == ReadingStatus.lent.id && _lentAt == null) {
+                      _lentAt = DateTime.now().millisecondsSinceEpoch;
+                      if (_remindDaysCtrl.text.trim().isEmpty) {
+                        _remindDaysCtrl.text = '14';
+                      }
+                    }
+                  });
+                }
               },
             ),
             if (_status == ReadingStatus.lent.id) ...[
@@ -242,6 +359,17 @@ class _EditBookDialogState extends State<EditBookDialog> {
                   labelText: 'Lent to (Borrower Name / Date)',
                   hintText: 'e.g. Alex (Oct 15)',
                   prefixIcon: Icon(Icons.handshake_outlined),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const Key('lending_remind_days_field'),
+                controller: _remindDaysCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Remind After (Days)',
+                  hintText: 'e.g. 14',
+                  prefixIcon: Icon(Icons.notifications_active_outlined),
                 ),
               ),
             ],
@@ -285,11 +413,22 @@ class _EditBookDialogState extends State<EditBookDialog> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Overall Rating:',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(
-                  _rating > 0 ? '${_rating.toStringAsFixed(2)} ★' : 'No rating',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold, color: Colors.amber),
+                    style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Roboto')),
+                Row(
+                  children: [
+                    Text(
+                      _rating > 0 ? _rating.toStringAsFixed(2) : 'No rating',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: _rating > 0 ? Colors.amber.shade800 : Colors.grey,
+                        fontFamily: 'Roboto',
+                      ),
+                    ),
+                    if (_rating > 0) ...[
+                      const SizedBox(width: 4),
+                      const Icon(Icons.star, size: 16, color: Colors.amber),
+                    ],
+                  ],
                 ),
               ],
             ),
@@ -319,6 +458,7 @@ class _EditBookDialogState extends State<EditBookDialog> {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
+                            fontFamily: 'Roboto',
                           ),
                         ),
                       ],
@@ -335,13 +475,13 @@ class _EditBookDialogState extends State<EditBookDialog> {
             ),
             if (_showSubRatings) ...[
               const SizedBox(height: 8),
-              _buildSubRatingSlider('📖 Plot', _ratingPlot,
+              _buildSubRatingSlider(Icons.menu_book_outlined, 'Plot', _ratingPlot,
                   (val) => setState(() => _ratingPlot = val)),
-              _buildSubRatingSlider('🎭 Characters', _ratingCharacters,
+              _buildSubRatingSlider(Icons.people_outline, 'Characters', _ratingCharacters,
                   (val) => setState(() => _ratingCharacters = val)),
-              _buildSubRatingSlider('✍️ Writing', _ratingWriting,
+              _buildSubRatingSlider(Icons.edit_note, 'Writing', _ratingWriting,
                   (val) => setState(() => _ratingWriting = val)),
-              _buildSubRatingSlider('⚡ Pacing', _ratingPacing,
+              _buildSubRatingSlider(Icons.speed, 'Pacing', _ratingPacing,
                   (val) => setState(() => _ratingPacing = val)),
               Align(
                 alignment: Alignment.centerRight,

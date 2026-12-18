@@ -33,6 +33,16 @@ class Books extends Table {
       text().nullable()(); // Relative path to local PDF file in media/pdfs/
   IntColumn get lastReadPage =>
       integer().withDefault(const Constant(1))(); // Last read page index (1-based)
+  IntColumn get lastReadParagraphIndex =>
+      integer().nullable()(); // EPUB paragraph index (0-based, Schema v7)
+  IntColumn get totalDurationMinutes =>
+      integer().nullable()(); // Audiobook total duration in minutes (Schema v7)
+  IntColumn get listenedDurationMinutes =>
+      integer().nullable()(); // Audiobook listened duration in minutes (Schema v7)
+  IntColumn get lentAt =>
+      integer().nullable()(); // Unix epoch ms when book was lent out (Schema v7)
+  IntColumn get remindAfterDays =>
+      integer().nullable()(); // Days after lentAt to trigger reminder (Schema v7)
   IntColumn get spineColorHex => integer()(); // ARGB int
   IntColumn get spineTextHex =>
       integer()(); // Contrasting ARGB int for typography

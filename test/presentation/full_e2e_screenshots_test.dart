@@ -126,21 +126,34 @@ class FakeEpubService extends Fake implements EpubService {
 Future<void> _loadTestFonts() async {
   try {
     const fontDir = r'D:\Dev\Flutter\flutter\bin\cache\artifacts\material_fonts';
-    final robotoRegular = File('$fontDir\\roboto-regular.ttf');
-    final robotoBold = File('$fontDir\\roboto-bold.ttf');
-    final robotoMedium = File('$fontDir\\roboto-medium.ttf');
-
     final fontLoader = FontLoader('Roboto');
-    if (robotoRegular.existsSync()) {
-      fontLoader.addFont(robotoRegular.readAsBytes().then((b) => ByteData.sublistView(b)));
-    }
-    if (robotoBold.existsSync()) {
-      fontLoader.addFont(robotoBold.readAsBytes().then((b) => ByteData.sublistView(b)));
-    }
-    if (robotoMedium.existsSync()) {
-      fontLoader.addFont(robotoMedium.readAsBytes().then((b) => ByteData.sublistView(b)));
+    for (final name in [
+      'roboto-regular.ttf',
+      'roboto-bold.ttf',
+      'roboto-medium.ttf',
+      'roboto-light.ttf',
+      'roboto-black.ttf',
+      'roboto-thin.ttf',
+      'roboto-italic.ttf',
+    ]) {
+      final f = File('$fontDir\\$name');
+      if (f.existsSync()) {
+        fontLoader.addFont(f.readAsBytes().then((b) => ByteData.sublistView(b)));
+      }
     }
     await fontLoader.load();
+
+    // Alias Serif/Georgia in headless tests to bundled Roboto so Ahem blocks are not rendered.
+    for (final alias in const ['Georgia', 'serif', 'Courier', 'monospace']) {
+      final aliasLoader = FontLoader(alias);
+      for (final name in ['roboto-regular.ttf', 'roboto-bold.ttf', 'roboto-italic.ttf']) {
+        final f = File('$fontDir\\$name');
+        if (f.existsSync()) {
+          aliasLoader.addFont(f.readAsBytes().then((b) => ByteData.sublistView(b)));
+        }
+      }
+      await aliasLoader.load();
+    }
 
     final iconsFile = File('$fontDir\\materialicons-regular.otf');
     if (iconsFile.existsSync()) {
@@ -157,7 +170,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const String artifactDirPath =
-      r'C:\Users\sarat\.gemini\antigravity\brain\af49942a-798f-4c7d-94b3-ec9cf8eba882';
+      r'C:\Users\sarat\.gemini\antigravity\brain\62bd5eab-a48f-45c1-9227-3715f08c0853';
 
   late AppDatabase db;
   late Directory tempDir;
@@ -180,8 +193,12 @@ void main() {
   });
 
   tearDown(() async {
-    if (await tempDir.exists()) {
-      await tempDir.delete(recursive: true);
+    try {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    } catch (_) {
+      // Ignore transient Windows file lock during temp directory cleanup.
     }
   });
 
@@ -201,18 +218,31 @@ void main() {
       final bytes = byteData.buffer.asUint8List();
 
       // 1. Save to workspace directory
-      final file = File(p.join('screenshots', relativePath));
-      if (!file.parent.existsSync()) {
-        file.parent.createSync(recursive: true);
+      try {
+        final file = File(p.join('screenshots', relativePath));
+        if (!file.parent.existsSync()) {
+          file.parent.createSync(recursive: true);
+        }
+        await file.writeAsBytes(bytes);
+      } catch (e) {
+        // Fallback for Windows file lock (errno 1224)
+        try {
+          final file = File(p.join('screenshots', relativePath));
+          if (file.existsSync()) {
+            file.deleteSync();
+          }
+          await file.writeAsBytes(bytes);
+        } catch (_) {}
       }
-      await file.writeAsBytes(bytes);
 
       // 2. Save to artifact directory
-      final artFile = File(p.join(artifactDirPath, 'screenshots', relativePath));
-      if (!artFile.parent.existsSync()) {
-        artFile.parent.createSync(recursive: true);
-      }
-      await artFile.writeAsBytes(bytes);
+      try {
+        final artFile = File(p.join(artifactDirPath, 'screenshots', relativePath));
+        if (!artFile.parent.existsSync()) {
+          artFile.parent.createSync(recursive: true);
+        }
+        await artFile.writeAsBytes(bytes);
+      } catch (_) {}
     });
   }
 
@@ -258,6 +288,8 @@ void main() {
         format: const drift.Value('hardcover'),
         status: 'reading',
         lastReadPage: const drift.Value(245),
+        seriesName: const drift.Value('Dune Chronicles'),
+        seriesIndex: const drift.Value(1.0),
         spineColorHex: 0xFF8A5D3B,
         spineTextHex: 0xFFFFFFFF,
         rating: const drift.Value(4.5),
@@ -412,14 +444,31 @@ void main() {
       ),
     );
 
-    // Wait for DB reactive updates
+    // Wait for DB reactive updates and precache prop PNGs so bitmaps render cleanly
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      final ctx = tester.element(find.byType(ReadSanctuaryApp));
+      for (final asset in const [
+        'assets/images/props/plant_monstera.png',
+        'assets/images/props/plant_succulent.png',
+        'assets/images/props/candle_amber.png',
+        'assets/images/props/cup_coffee.png',
+        'assets/images/props/bookend_brass.png',
+        'assets/images/props/cat_sleeping.png',
+        'assets/images/props/clock_vintage.png',
+      ]) {
+        await precacheImage(AssetImage(asset), ctx);
+      }
+    });
     await tester.pumpAndSettle();
     await saveScreenshot(tester, appKey, '01_bookshelf_3d/02_populated_shelves.png');
 
     // ---------------------------------------------------------
     // 3. REORDER MODE ON BOOKSHELF
     // ---------------------------------------------------------
-    final reorderBtn = find.byTooltip('Reorder Books');
+    final reorderBtn = find.byTooltip('Reorder Books & Props').evaluate().isNotEmpty
+        ? find.byTooltip('Reorder Books & Props')
+        : find.byTooltip('Reorder Books');
     expect(reorderBtn, findsOneWidget);
     await tester.tap(reorderBtn);
     await tester.pumpAndSettle();
@@ -517,6 +566,17 @@ void main() {
     await tester.tap(gridViewToggle);
     await tester.pumpAndSettle();
 
+    // Series Tracker View
+    final seriesToggle = find.byTooltip('Series Tracker');
+    if (seriesToggle.evaluate().isNotEmpty) {
+      await tester.tap(seriesToggle);
+      await tester.pumpAndSettle();
+      await saveScreenshot(
+          tester, appKey, '02_library_grid_and_filter/06_series_tracker_view.png');
+      await tester.tap(seriesToggle);
+      await tester.pumpAndSettle();
+    }
+
     // Filter Bottom Sheet (Filter Tab)
     final filterBtn = find.byTooltip('Filter & Sort');
     expect(filterBtn, findsOneWidget);
@@ -613,9 +673,15 @@ void main() {
       await tester.pumpAndSettle();
       await saveScreenshot(tester, appKey, '04_3d_book_viewer/02_3d_spine_view.png');
 
-      // Drag to rotate to back
-      await tester.drag(find.byType(Interactive3dBookViewer), const Offset(200, 0));
-      await tester.pumpAndSettle();
+      // Rotate cleanly to Back Cover preset
+      final backChip = find.text('Back Cover');
+      if (backChip.evaluate().isNotEmpty) {
+        await tester.tap(backChip.first);
+        await tester.pumpAndSettle();
+      } else {
+        await tester.drag(find.byType(Interactive3dBookViewer), const Offset(200, 0));
+        await tester.pumpAndSettle();
+      }
       await saveScreenshot(tester, appKey, '04_3d_book_viewer/03_3d_back_cover.png');
 
       // Close 3D viewer
@@ -759,6 +825,15 @@ void main() {
 
     await saveScreenshot(tester, appKey, '09_stats_screen/01_stats_overview.png');
 
+    // Scroll down to inspect Monthly Wrap-Up Card
+    final statsList = find.byType(ListView);
+    if (statsList.evaluate().isNotEmpty) {
+      await tester.drag(statsList.first, const Offset(0, -720));
+      await tester.pumpAndSettle();
+      await saveScreenshot(
+          tester, appKey, '09_stats_screen/02_monthly_wrap_up_card.png');
+    }
+
     // ---------------------------------------------------------
     // 14. SETTINGS & DATA BACKUP SCREEN (10_settings_and_backup)
     // ---------------------------------------------------------
@@ -810,20 +885,22 @@ void main() {
     // 16. EPUB READER SCREEN (12_reader)
     // ---------------------------------------------------------
     if (duneBook != null) {
-      navRoot.push(
-        MaterialPageRoute(
-          builder: (_) => EpubReaderScreen(
-            book: duneBook.copyWith(
-              format: 'ebook',
-              lastReadPage: 1,
-              pdfPath: const drift.Value('books/dune.epub'),
+      await tester.runAsync(() async {
+        navRoot.push(
+          MaterialPageRoute(
+            builder: (_) => EpubReaderScreen(
+              book: duneBook.copyWith(
+                format: 'ebook',
+                lastReadPage: 1,
+                pdfPath: const drift.Value('books/dune.epub'),
+              ),
             ),
           ),
-        ),
-      );
-      for (int i = 0; i < 15; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
+        );
+        await tester.pump();
+        await Future.delayed(const Duration(milliseconds: 250));
+      });
+      await tester.pumpAndSettle();
       await saveScreenshot(
           tester, appKey, '12_reader/01_epub_reader_screen.png');
       navRoot.pop();

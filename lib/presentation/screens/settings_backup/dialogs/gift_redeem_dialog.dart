@@ -64,7 +64,8 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
       HapticFeedback.vibrate();
       setState(() {
         _isSubmitting = false;
-        _errorMessage = 'Invalid or unrecognized gift code. Please check and try again.';
+        _errorMessage =
+            'Invalid, tampered, or expired voucher token. Please check and try again.';
       });
     }
   }
@@ -86,7 +87,7 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
           const SizedBox(width: 12),
           const Expanded(
             child: Text(
-              'Redeem Gift Code',
+              'Redeem Voucher',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
           ),
@@ -98,33 +99,25 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Have a promotional gift voucher, reader pass, or community key? Enter your code below to unlock all Pro features for free.',
+              'Have a signed ReadSanctuary Pro voucher token from a book club, gift pass, or supporter grant? Paste it below to unlock Pro offline.',
               style: TextStyle(fontSize: 13.5, color: Colors.grey.shade700, height: 1.4),
             ),
             const SizedBox(height: 20),
             TextField(
               controller: _codeCtrl,
-              textCapitalization: TextCapitalization.characters,
+              textCapitalization: TextCapitalization.none,
               autocorrect: false,
               enableSuggestions: false,
+              minLines: 1,
+              maxLines: 3,
               decoration: InputDecoration(
-                labelText: 'Gift or Promo Code',
-                hintText: 'e.g. GIFT-READSANCTUARY',
+                labelText: 'Signed Voucher Token',
+                hintText: 'RS1.<payload>.<signature>',
                 prefixIcon: const Icon(Icons.vpn_key_outlined),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 errorText: _errorMessage,
               ),
               onSubmitted: (_) => _handleRedeem(),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                _buildCodeHint('GIFT-READSANCTUARY'),
-                _buildCodeHint('BOOKWORM-PRO'),
-                _buildCodeHint('READMORE-2026'),
-              ],
             ),
           ],
         ),
@@ -136,7 +129,7 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.amber.shade800,
+            backgroundColor: const Color(0xFF6B1D2F),
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
@@ -150,32 +143,6 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
               : const Text('Unlock Pro'),
         ),
       ],
-    );
-  }
-
-  Widget _buildCodeHint(String sampleCode) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(6),
-      onTap: () {
-        _codeCtrl.text = sampleCode;
-        setState(() => _errorMessage = null);
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-          color: Colors.amber.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: Colors.amber.withOpacity(0.3)),
-        ),
-        child: Text(
-          sampleCode,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: Colors.amber.shade900,
-          ),
-        ),
-      ),
     );
   }
 }

@@ -1,3 +1,5 @@
+import '../models/audiobook_progress.dart';
+
 /// Pure Dart domain entity representing a Book in the ReadSanctuary catalog.
 /// Free from any Flutter or Drift dependencies.
 class BookEntity {
@@ -20,6 +22,11 @@ class BookEntity {
   final String? customSpinePath;
   final String? pdfPath;
   final int lastReadPage;
+  final int? lastReadParagraphIndex;
+  final int? totalDurationMinutes;
+  final int? listenedDurationMinutes;
+  final int? lentAt;
+  final int? remindAfterDays;
   final int spineColorHex;
   final int spineTextHex;
   final double? rating;
@@ -52,6 +59,11 @@ class BookEntity {
     this.customSpinePath,
     this.pdfPath,
     this.lastReadPage = 1,
+    this.lastReadParagraphIndex,
+    this.totalDurationMinutes,
+    this.listenedDurationMinutes,
+    this.lentAt,
+    this.remindAfterDays,
     required this.spineColorHex,
     required this.spineTextHex,
     this.rating,
@@ -73,6 +85,12 @@ class BookEntity {
 
   /// Current progress ratio between 0.0 and 1.0.
   double get progress {
+    if (format.toLowerCase() == 'audiobook') {
+      return AudiobookProgress.calculateRatio(
+        listenedDurationMinutes: listenedDurationMinutes,
+        totalDurationMinutes: totalDurationMinutes,
+      );
+    }
     if (pageCount <= 0) return 0.0;
     return (lastReadPage / pageCount).clamp(0.0, 1.0);
   }
@@ -101,6 +119,11 @@ class BookEntity {
     String? customSpinePath,
     String? pdfPath,
     int? lastReadPage,
+    int? lastReadParagraphIndex,
+    int? totalDurationMinutes,
+    int? listenedDurationMinutes,
+    int? lentAt,
+    int? remindAfterDays,
     int? spineColorHex,
     int? spineTextHex,
     double? rating,
@@ -133,6 +156,13 @@ class BookEntity {
       customSpinePath: customSpinePath ?? this.customSpinePath,
       pdfPath: pdfPath ?? this.pdfPath,
       lastReadPage: lastReadPage ?? this.lastReadPage,
+      lastReadParagraphIndex:
+          lastReadParagraphIndex ?? this.lastReadParagraphIndex,
+      totalDurationMinutes: totalDurationMinutes ?? this.totalDurationMinutes,
+      listenedDurationMinutes:
+          listenedDurationMinutes ?? this.listenedDurationMinutes,
+      lentAt: lentAt ?? this.lentAt,
+      remindAfterDays: remindAfterDays ?? this.remindAfterDays,
       spineColorHex: spineColorHex ?? this.spineColorHex,
       spineTextHex: spineTextHex ?? this.spineTextHex,
       rating: rating ?? this.rating,
