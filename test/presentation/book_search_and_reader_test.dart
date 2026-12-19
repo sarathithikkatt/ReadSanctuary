@@ -210,7 +210,16 @@ void main() {
             ),
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 150));
+        for (var i = 0; i < 20; i++) {
+          await Future.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+          if (find
+              .text('The PDF file could not be found on local storage.')
+              .evaluate()
+              .isNotEmpty) {
+            break;
+          }
+        }
       });
       await tester.pump();
 
@@ -235,7 +244,16 @@ void main() {
             ),
           ),
         );
-        await Future.delayed(const Duration(milliseconds: 150));
+        for (var i = 0; i < 20; i++) {
+          await Future.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+          if (find
+              .text('The PDF file could not be found on local storage.')
+              .evaluate()
+              .isNotEmpty) {
+            break;
+          }
+        }
       });
       await tester.pump();
 

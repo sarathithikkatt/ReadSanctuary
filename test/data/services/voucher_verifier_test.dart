@@ -87,7 +87,8 @@ void main() {
         algorithm: algo,
       );
       final parts = validToken.split('.');
-      final badSig = '${parts[2].substring(0, parts[2].length - 2)}AA';
+      final flippedFirst = parts[2][0] == 'A' ? 'B' : 'A';
+      final badSig = '$flippedFirst${parts[2].substring(1)}';
       expect(await verifier.verify('${parts[0]}.${parts[1]}.$badSig'), isNull);
     });
 

@@ -4,7 +4,7 @@
 
 [![Flutter](https://img.shields.io/badge/Framework-Flutter-02569B?logo=flutter)](https://flutter.dev)
 [![Dart SDK](https://img.shields.io/badge/Dart-%5E3.5.4-0175C2?logo=dart)](pubspec.yaml)
-[![Version](https://img.shields.io/badge/Version-1.2.0%2B3-teal)](pubspec.yaml)
+[![Version](https://img.shields.io/badge/Version-1.3.0%2B4-teal)](pubspec.yaml)
 [![Storage](https://img.shields.io/badge/Storage-Local%20SQLite%20%2B%20FTS5-success)](README_DEV.md)
 [![Developer Guide](https://img.shields.io/badge/Docs-Developer%20Manual-orange)](README_DEV.md)
 [![Roadmap](https://img.shields.io/badge/Docs-Product%20Roadmap-purple)](ROADMAP.md)
@@ -69,11 +69,11 @@
 
 * **Tactile 2.5D Shelves & 3D Book Viewer:** Customize four natural wood finishes, cozy wall backdrops, optional shelf lighting overlays, built-in or user-uploaded props, and drag-and-drop shelf layouts—plus long-press any book for full 360° 3D inspection with custom front/back cover support.
 * **First-Run 3-Action Onboarding:** Start immediately on launch with one-tap routes to import a Goodreads/StoryGraph CSV, batch-scan physical shelves via ISBN barcode, or browse free public-domain classics.
-* **Dedicated Series Tracker & Multi-Format Progress:** Track fractional novellas (`#0.5`, `#1.5`), jump straight to your next unread volume (automatically skipping finished and DNF entries), and track audiobooks in `hh:mm`.
-* **Built-In EPUB & PDF Readers:** Enjoy Light, Sepia, and OLED Night reading themes, paragraph-level resume across sessions, and instant **Save Quote** highlights from selected EPUB passages.
-* **Focus Timer, Lending Reminders & Habit Analytics:** Stay in the zone with an OS-kill-resilient reading timer and ambient soundscape mixer, schedule local return notifications when lending books to friends, track daily streaks with retroactive backfill, rebuild FTS5 search indexes in one tap, and share `4:5` / `9:16` (`3.0x`) reading wrap-up cards.
-* **Duplicate Protection & Instant Search:** Warn before creating duplicate ISBN-13 / ISBN-10 or normalized `(title, author)` entries during barcode scans, online searches, manual entry, or Goodreads/StoryGraph CSV imports, and search titles, authors, blurbs, and quotes instantaneously via SQLite FTS5.
-* **Accessible & Open-Backup First:** Supports WCAG contrast guidelines, screen-reader `Semantics` across 2.5D/3D shelves and props, `2.0x` Dynamic Type scaling, and 100% free versioned `.rsbk` v2 snapshots, full `.zip` media archives, and RFC-4180 CSV exports.
+* **Dedicated Series Tracker, TBR Roulette & Reread Cycles:** Track fractional novellas (`#0.5`, `#1.5`), jump straight to your next unread volume (automatically skipping finished and DNF entries), spin **TBR Pick-Next Roulette** filtered by mood, length, or format, attach/play audiobooks (`hh:mm`), and log reread cycles without overwriting your original finish date.
+* **Built-In EPUB/PDF Readers & OPDS / Calibre Sync:** Enjoy Light, Sepia, and OLED Night reading themes, bundled `Literata` Serif and `AtkinsonHyperlegible` Accessible typography, paragraph-level resume across sessions, persistent inline amber/mint EPUB **Save Quote** highlights with tap-to-edit annotations, and direct downloads from local Calibre or public OPDS catalogs.
+* **Focus Timer, Sleep Timer, Lending Dashboard & Custom Challenges:** Stay in the zone with an OS-kill-resilient reading timer and ambient soundscape mixer with sleep-timer fade-out (`15m`/`30m`/`45m`/`60m`/`End of Track`), track lent books & overdue returns in **Lending Dashboard** with one-tap **Mark Returned** + local return notifications, build **Custom Reading Challenges** by books/pages/minutes, track daily streaks with retroactive backfill, rebuild FTS5 search indexes in one tap, and share `4:5` / `9:16` (`3.0x`) reading wrap-up cards.
+* **Duplicate Protection & Instant Search:** Warn before creating duplicate ISBN-13 / ISBN-10 or normalized `(title, author)` entries during barcode scans, online/OPDS searches, manual entry, or Goodreads/StoryGraph CSV imports, and search titles, authors, blurbs, and quotes instantaneously via SQLite FTS5.
+* **Accessible & Open-Backup First:** Supports WCAG contrast guidelines, screen-reader `Semantics` across 2.5D/3D shelves and props, `2.0x` Dynamic Type scaling, and 100% free versioned `.rsbk` v4 snapshots (with interactive conflict diff review), full `.zip` media archives, and RFC-4180 CSV exports.
 
 ---
 
@@ -125,7 +125,7 @@ flutter run
 
 ## Documentation & Roadmap
 
-* [**README_DEV.md**](README_DEV.md) — Architecture diagrams, Drift Schema v7 specifications, shaders, Ed25519 voucher tooling, accessibility audits, and CI workflows.
+* [**README_DEV.md**](README_DEV.md) — Architecture diagrams, Drift Schema v9 specifications, OPDS sync, `.rsbk` conflict resolution, Ed25519 voucher tooling, accessibility audits, and CI workflows.
 * [**ROADMAP.md**](ROADMAP.md) — Current feature inventory, release-readiness gaps, and prioritized future phases (for contributors and planning agents).
 * [**requirement.md**](requirement.md) — Functional (`FR-*`), schema, and non-functional requirements specification.
 * [**plan.md**](plan.md) — Completed engineering phase history and verification summary.

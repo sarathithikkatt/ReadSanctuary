@@ -1,16 +1,20 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/book_formats.dart';
 import '../../../../core/constants/reading_statuses.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../data/local/database.dart';
+import '../../../../data/services/lending_reminder_service.dart';
 import '../../../../domain/models/audiobook_progress.dart';
+import '../../../../domain/models/lending_status_helper.dart';
+import '../../bookshelf/lending_dashboard_screen.dart';
 import '../../bookshelf/widgets/book_cover_tilt_widget.dart';
 import '../../bookshelf/widgets/interactive_3d_book_viewer.dart';
 
 /// Top visual header for BookDetailScreen displaying cover preview, title, author, format, and status chips.
-class BookDetailHeader extends StatelessWidget {
+class BookDetailHeader extends ConsumerWidget {
   final Book book;
   final List<String> authors;
 
@@ -21,7 +25,7 @@ class BookDetailHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final color = Color(book.spineColorHex);
     final statusColor = ReadingStatus.getColor(book.status);
     final statusLabel = ReadingStatus.getLabel(book.status);
@@ -160,23 +164,87 @@ class BookDetailHeader extends StatelessWidget {
                     side: BorderSide(color: statusColor.withOpacity(0.2)),
                     label: Text(statusLabel),
                   ),
-                  if (book.status == 'lent' &&
-                      book.subtitle != null &&
-                      book.subtitle!.isNotEmpty)
-                    Chip(
-                      padding: EdgeInsets.zero,
-                      labelStyle: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.amber.shade900,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      backgroundColor: Colors.amber.withOpacity(0.12),
-                      side: BorderSide(color: Colors.amber.withOpacity(0.25)),
-                      avatar: Icon(Icons.handshake_outlined,
-                          size: 14, color: Colors.amber.shade900),
-                      label: Text('Lent to: ${book.subtitle}'),
+                  if (book.status == 'lent') ...[
+                    Builder(
+                      builder: (context) {
+                        final lendingInfo = LendingStatusHelper.evaluateBook(
+                          LendingBookRecord(
+                            id: book.id,
+                            title: book.title,
+                            status: book.status,
+                            borrowerName: book.subtitle,
+                            lentAt: book.lentAt,
+                            remindAfterDays: book.remindAfterDays,
+                          ),
+                          nowMs: DateTime.now().millisecondsSinceEpoch,
+                        );
+                        final borrower =
+                            book.subtitle != null && book.subtitle!.isNotEmpty
+                                ? 'Lent to ${book.subtitle}'
+                                : 'Lent Out';
+                        final badgeText = lendingInfo.isOverdue
+                            ? '$borrower • OVERDUE ${lendingInfo.daysOverdue}d'
+                            : '$borrower • ${lendingInfo.daysOut}d out';
+                        final badgeColor = lendingInfo.isOverdue
+                            ? Colors.red.shade900
+                            : Colors.amber.shade900;
+                        return ActionChip(
+                          padding: EdgeInsets.zero,
+                          labelStyle: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: badgeColor,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: lendingInfo.isOverdue
+                              ? Colors.red.withOpacity(0.14)
+                              : Colors.amber.withOpacity(0.12),
+                          side: BorderSide(
+                            color: lendingInfo.isOverdue
+                                ? Colors.red.withOpacity(0.35)
+                                : Colors.amber.withOpacity(0.25),
+                          ),
+                          avatar: Icon(
+                            Icons.handshake_outlined,
+                            size: 14,
+                            color: badgeColor,
+                          ),
+                          label: Text(badgeText),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const LendingDashboardScreen(),
+                            ),
+                          ),
+                        );
+                      },
                     ),
+                    ActionChip(
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: Colors.teal.withOpacity(0.12),
+                      side: BorderSide(color: Colors.teal.withOpacity(0.28)),
+                      avatar: Icon(
+                        Icons.assignment_return_outlined,
+                        size: 14,
+                        color: Colors.teal.shade800,
+                      ),
+                      label: Text(
+                        'Mark Returned',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.teal.shade800,
+                        ),
+                      ),
+                      onPressed: () => showMarkReturnedPrompt(
+                        context: context,
+                        bookDao: ref.read(bookDaoProvider),
+                        reminderService:
+                            ref.read(lendingReminderServiceProvider),
+                        book: book,
+                      ),
+                    ),
+                  ],
                   if (book.seriesName != null && book.seriesName!.isNotEmpty)
                     Chip(
                       padding: EdgeInsets.zero,

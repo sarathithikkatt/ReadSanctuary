@@ -143,6 +143,34 @@ Future<void> _loadTestFonts() async {
     }
     await fontLoader.load();
 
+    // Load bundled OFL reader fonts (Literata & AtkinsonHyperlegible) directly for headless tests
+    final fontBundles = {
+      'Literata': [
+        'assets/fonts/Literata-Regular.ttf',
+        'assets/fonts/Literata-Bold.ttf',
+        'assets/fonts/Literata-Italic.ttf',
+        'assets/fonts/Literata-BoldItalic.ttf',
+      ],
+      'AtkinsonHyperlegible': [
+        'assets/fonts/AtkinsonHyperlegible-Regular.ttf',
+        'assets/fonts/AtkinsonHyperlegible-Bold.ttf',
+        'assets/fonts/AtkinsonHyperlegible-Italic.ttf',
+        'assets/fonts/AtkinsonHyperlegible-BoldItalic.ttf',
+      ],
+    };
+    for (final entry in fontBundles.entries) {
+      final loader = FontLoader(entry.key);
+      bool addedAny = false;
+      for (final assetPath in entry.value) {
+        final f = File(assetPath);
+        if (f.existsSync()) {
+          loader.addFont(f.readAsBytes().then((b) => ByteData.sublistView(b)));
+          addedAny = true;
+        }
+      }
+      if (addedAny) await loader.load();
+    }
+
     // Alias Serif/Georgia in headless tests to bundled Roboto so Ahem blocks are not rendered.
     for (final alias in const ['Georgia', 'serif', 'Courier', 'monospace']) {
       final aliasLoader = FontLoader(alias);

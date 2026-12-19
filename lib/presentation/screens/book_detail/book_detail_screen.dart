@@ -9,6 +9,7 @@ import 'dialogs/edit_book_dialog.dart';
 import 'widgets/book_action_buttons.dart';
 import 'widgets/book_detail_header.dart';
 import 'widgets/book_notes_section.dart';
+import 'widgets/read_cycles_section.dart';
 import 'widgets/reading_sessions_section.dart';
 import 'widgets/shelf_settings_card.dart';
 
@@ -31,6 +32,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
   late final Stream<Book?> _bookStream;
   late final Stream<List<BookNote>> _notesStream;
   late final Stream<List<ReadingSession>> _sessionsStream;
+  late final Stream<List<ReadCycle>> _readCyclesStream;
 
   @override
   void initState() {
@@ -40,6 +42,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
         ref.read(sessionDaoProvider).watchNotesForBook(widget.bookId);
     _sessionsStream =
         ref.read(sessionDaoProvider).watchSessionsForBook(widget.bookId);
+    _readCyclesStream =
+        ref.read(sessionDaoProvider).watchReadCyclesForBook(widget.bookId);
   }
 
   Future<void> _confirmDelete(Book book) async {
@@ -209,7 +213,14 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
               ),
               const SizedBox(height: 20),
 
-              // 5. Reading History Section
+              // 5. Read History & Reread Cycles
+              ReadCyclesSection(
+                book: book,
+                cyclesStream: _readCyclesStream,
+              ),
+              const SizedBox(height: 20),
+
+              // 6. Reading History Section
               ReadingSessionsSection(
                 sessionsStream: _sessionsStream,
                 book: book,

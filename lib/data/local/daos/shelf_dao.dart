@@ -72,6 +72,14 @@ class ShelfDao extends DatabaseAccessor<AppDatabase> with _$ShelfDaoMixin {
     return into(shelfItems).insertOnConflictUpdate(item);
   }
 
+  Stream<List<ShelfItem>> watchAllShelfItems() {
+    return select(shelfItems).watch();
+  }
+
+  Future<List<ShelfItem>> getAllShelfItems() {
+    return select(shelfItems).get();
+  }
+
   Stream<List<ShelfItem>> watchItemsForShelf(String shelfId) {
     return (select(shelfItems)
           ..where((t) => t.shelfId.equals(shelfId))

@@ -4,6 +4,7 @@ import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../local/database.dart';
+import 'diagnostic_log_service.dart';
 
 /// Schedules and cancels local notifications for lent-out books.
 class LendingReminderService {
@@ -14,13 +15,16 @@ class LendingReminderService {
 
   final FlutterLocalNotificationsPlugin _plugin;
   final tz.Location? _locationOverride;
+  final DiagnosticLogService? _logger;
   bool _initialized = false;
 
   LendingReminderService({
     FlutterLocalNotificationsPlugin? plugin,
     tz.Location? location,
+    DiagnosticLogService? logger,
   })  : _plugin = plugin ?? FlutterLocalNotificationsPlugin(),
-        _locationOverride = location;
+        _locationOverride = location,
+        _logger = logger;
 
   /// Deterministic positive 31-bit notification ID derived from [bookId].
   static int notificationIdForBook(String bookId) {
@@ -75,7 +79,14 @@ class LendingReminderService {
 
     try {
       await _plugin.initialize(initSettings);
-    } catch (_) {}
+    } catch (e, st) {
+      _logger?.warning(
+        'LendingReminderService',
+        'Failed initializing local notifications plugin',
+        error: e,
+        stackTrace: st,
+      );
+    }
     _initialized = true;
   }
 
@@ -136,5 +147,7 @@ class LendingReminderService {
 }
 
 final lendingReminderServiceProvider = Provider<LendingReminderService>((ref) {
-  return LendingReminderService();
+  return LendingReminderService(
+    logger: ref.watch(diagnosticLogServiceProvider),
+  );
 });

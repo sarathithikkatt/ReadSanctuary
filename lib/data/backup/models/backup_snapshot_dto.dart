@@ -61,4 +61,14 @@ class BackupSnapshotDto {
       ((data['book_notes'] as List<dynamic>?) ?? [])
           .whereType<Map<String, dynamic>>()
           .toList();
+
+  List<Map<String, dynamic>> get readCycles =>
+      ((data['read_cycles'] as List<dynamic>?) ?? [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
+
+  List<Map<String, dynamic>> get readingChallenges =>
+      ((data['reading_challenges'] as List<dynamic>?) ?? [])
+          .whereType<Map<String, dynamic>>()
+          .toList();
 }

@@ -85,6 +85,40 @@ class AmbientSoundscapeService {
     }
   }
 
+  /// Gently fades out all playing soundscapes and pauses them (used by Sleep Timer).
+  Future<void> fadeOutAndPause({
+    Duration duration = const Duration(seconds: 3),
+    int steps = 6,
+  }) async {
+    final active = _players.entries
+        .where((e) => (_volumes[e.key] ?? 0.0) > 0.01)
+        .toList();
+    if (active.isEmpty) return;
+
+    final stepDelay = Duration(
+      milliseconds: (duration.inMilliseconds / steps).round().clamp(50, 1000),
+    );
+    for (int i = steps - 1; i >= 0; i--) {
+      final factor = i / steps;
+      for (final entry in active) {
+        final targetVol = (_volumes[entry.key] ?? 0.0) * factor;
+        try {
+          await entry.value.setVolume(targetVol);
+        } catch (_) {}
+      }
+      if (i > 0) {
+        await Future<void>.delayed(stepDelay);
+      }
+    }
+
+    for (final entry in active) {
+      _volumes[entry.key] = 0.0;
+      try {
+        await entry.value.pause();
+      } catch (_) {}
+    }
+  }
+
   /// Stops and releases all active players.
   Future<void> stopAll() async {
     for (final track in AmbientSoundscape.values) {

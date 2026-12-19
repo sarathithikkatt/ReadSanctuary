@@ -69,6 +69,7 @@ class BookSpine25DWidget extends StatelessWidget {
     final spineColor = Color(spineColorHex);
     final textColor = Color(spineTextHex);
     final authorText = authors.isNotEmpty ? authors.first : '';
+    final textScaler = MediaQuery.textScalerOf(context);
 
     final semanticLabel = authorText.isNotEmpty
         ? '$title by $authorText, $format, $pageCount pages'
@@ -123,11 +124,21 @@ class BookSpine25DWidget extends StatelessWidget {
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
                             _buildProceduralSpine(
-                                spineColor, textColor, authorText, width),
+                              spineColor,
+                              textColor,
+                              authorText,
+                              width,
+                              textScaler,
+                            ),
                       );
                     }
                     return _buildProceduralSpine(
-                        spineColor, textColor, authorText, width);
+                      spineColor,
+                      textColor,
+                      authorText,
+                      width,
+                      textScaler,
+                    );
                   },
                 ),
 
@@ -194,8 +205,13 @@ class BookSpine25DWidget extends StatelessWidget {
     Color textColor,
     String authorText,
     double width,
+    TextScaler textScaler,
   ) {
     final coverFile = _resolveCoverFile();
+    final authorFontSize = width > 35 ? 9.5 : 8.5;
+    final scaledAuthorLineHeight = textScaler.scale(authorFontSize) * 1.3;
+    final allowTwoLineAuthor =
+        width >= 44.0 && (scaledAuthorLineHeight * 2) <= (width - 6.0);
 
     return Stack(
       fit: StackFit.expand,
@@ -263,11 +279,12 @@ class BookSpine25DWidget extends StatelessWidget {
                           flex: 2,
                           child: Text(
                             authorText,
-                            maxLines: 1,
+                            maxLines: allowTwoLineAuthor ? 2 : 1,
                             overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.right,
                             style: TextStyle(
                               color: textColor.withOpacity(0.85),
-                              fontSize: width > 35 ? 9.5 : 8.5,
+                              fontSize: authorFontSize,
                               fontWeight: FontWeight.w500,
                               fontStyle: FontStyle.italic,
                               letterSpacing: 0.2,

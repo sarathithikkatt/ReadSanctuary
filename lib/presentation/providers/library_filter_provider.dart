@@ -17,6 +17,7 @@ class LibraryFilterState {
   final double? minRating;
   final bool hasNotes;
   final bool unreadOnly;
+  final bool overdueLentOnly;
   final LibrarySortField sortBy;
   final bool ascending;
   final bool isGridView;
@@ -29,6 +30,7 @@ class LibraryFilterState {
     this.minRating,
     this.hasNotes = false,
     this.unreadOnly = false,
+    this.overdueLentOnly = false,
     this.sortBy = LibrarySortField.lastRead,
     this.ascending = false,
     this.isGridView = true,
@@ -42,6 +44,7 @@ class LibraryFilterState {
     double? Function()? minRating,
     bool? hasNotes,
     bool? unreadOnly,
+    bool? overdueLentOnly,
     LibrarySortField? sortBy,
     bool? ascending,
     bool? isGridView,
@@ -54,6 +57,7 @@ class LibraryFilterState {
       minRating: minRating != null ? minRating() : this.minRating,
       hasNotes: hasNotes ?? this.hasNotes,
       unreadOnly: unreadOnly ?? this.unreadOnly,
+      overdueLentOnly: overdueLentOnly ?? this.overdueLentOnly,
       sortBy: sortBy ?? this.sortBy,
       ascending: ascending ?? this.ascending,
       isGridView: isGridView ?? this.isGridView,
@@ -103,7 +107,19 @@ class LibraryFilterNotifier extends StateNotifier<LibraryFilterState> {
   }
 
   void setStatus(String? status) {
-    state = state.copyWith(status: () => status);
+    final clearOverdue =
+        status != null && status != 'lent' ? false : state.overdueLentOnly;
+    state = state.copyWith(
+      status: () => status,
+      overdueLentOnly: clearOverdue,
+    );
+  }
+
+  void setOverdueLentOnly(bool overdueOnly) {
+    state = state.copyWith(
+      overdueLentOnly: overdueOnly,
+      status: overdueOnly ? () => 'lent' : null,
+    );
   }
 
   void setMinRating(double? rating) {

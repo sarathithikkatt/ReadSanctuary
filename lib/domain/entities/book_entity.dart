@@ -21,6 +21,7 @@ class BookEntity {
   final String? backCoverPath;
   final String? customSpinePath;
   final String? pdfPath;
+  final String? audioPath; // Relative path to local audiobook file (Schema v8)
   final int lastReadPage;
   final int? lastReadParagraphIndex;
   final int? totalDurationMinutes;
@@ -58,6 +59,7 @@ class BookEntity {
     this.backCoverPath,
     this.customSpinePath,
     this.pdfPath,
+    this.audioPath,
     this.lastReadPage = 1,
     this.lastReadParagraphIndex,
     this.totalDurationMinutes,
@@ -118,6 +120,7 @@ class BookEntity {
     String? backCoverPath,
     String? customSpinePath,
     String? pdfPath,
+    String? audioPath,
     int? lastReadPage,
     int? lastReadParagraphIndex,
     int? totalDurationMinutes,
@@ -155,6 +158,7 @@ class BookEntity {
       backCoverPath: backCoverPath ?? this.backCoverPath,
       customSpinePath: customSpinePath ?? this.customSpinePath,
       pdfPath: pdfPath ?? this.pdfPath,
+      audioPath: audioPath ?? this.audioPath,
       lastReadPage: lastReadPage ?? this.lastReadPage,
       lastReadParagraphIndex:
           lastReadParagraphIndex ?? this.lastReadParagraphIndex,

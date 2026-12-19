@@ -6,9 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/constants/book_formats.dart';
+import '../../../core/constants/reading_statuses.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/utils/image_storage_helper.dart';
 import '../../../data/local/database.dart';
 import '../../../data/services/ambient_soundscape_service.dart';
+import '../../../data/services/audiobook_player_service.dart';
 import '../../../data/services/revenuecat_service.dart';
 import '../../../domain/models/audiobook_progress.dart';
 import '../settings_backup/dialogs/pro_paywall_sheet.dart';
@@ -37,6 +40,9 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
   bool _isRunning = false;
   bool _showSoundscapeMixer = false;
   int _elapsedSeconds = 0;
+  int? _sleepRemainingSeconds;
+  int? _selectedSleepMinutes;
+  bool _audioInitAttempted = false;
   late int _startPage;
   int? _sessionStartTimeMs;
 
@@ -45,6 +51,22 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
     super.initState();
     _startPage = widget.initialStartPage;
     _restoreTimerState();
+    _initAttachedAudio();
+  }
+
+  Future<void> _initAttachedAudio() async {
+    final relPath = widget.book.audioPath;
+    if (_audioInitAttempted || relPath == null || relPath.isEmpty) return;
+    _audioInitAttempted = true;
+    try {
+      final storage = ref.read(imageStorageHelperProvider);
+      final absPath = await storage.resolveAbsolutePath(relPath);
+      final initialMins = widget.book.listenedDurationMinutes ?? 0;
+      await ref.read(audiobookPlayerServiceProvider).loadFile(
+            absPath,
+            initialPosition: Duration(minutes: initialMins),
+          );
+    } catch (_) {}
   }
 
   @override
@@ -115,13 +137,66 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
     _periodicTimer?.cancel();
     _periodicTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
+      bool sleepExpired = false;
       setState(() {
-        _elapsedSeconds++;
+        if (_isRunning) {
+          _elapsedSeconds++;
+        }
+        if (_sleepRemainingSeconds != null) {
+          if (_sleepRemainingSeconds! <= 1) {
+            _sleepRemainingSeconds = null;
+            _selectedSleepMinutes = null;
+            sleepExpired = true;
+          } else {
+            _sleepRemainingSeconds = _sleepRemainingSeconds! - 1;
+          }
+        }
       });
-      if (_elapsedSeconds % 10 == 0) {
+      if (sleepExpired) {
+        unawaited(_handleSleepTimerExpired());
+      } else if (_isRunning && _elapsedSeconds % 10 == 0) {
         _persistState();
       }
     });
+  }
+
+  Future<void> _handleSleepTimerExpired() async {
+    _pauseTimer();
+    final soundService = ref.read(ambientSoundscapeServiceProvider);
+    final audioPlayer = ref.read(audiobookPlayerServiceProvider);
+    await Future.wait([
+      soundService.fadeOutAndPause(duration: const Duration(seconds: 2)),
+      audioPlayer.fadeOutAndPause(duration: const Duration(seconds: 2)),
+    ]);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Sleep timer completed — playback & timer paused 🌙'),
+        ),
+      );
+    }
+  }
+
+  void _setSleepTimer(int? minutes, {int? exactSeconds}) {
+    if (minutes == null && exactSeconds == null) {
+      setState(() {
+        _selectedSleepMinutes = null;
+        _sleepRemainingSeconds = null;
+      });
+      if (!_isRunning) {
+        _periodicTimer?.cancel();
+      }
+      return;
+    }
+    final secs = exactSeconds ?? (minutes! * 60);
+    if (secs <= 0) return;
+    setState(() {
+      _selectedSleepMinutes = minutes;
+      _sleepRemainingSeconds = secs;
+    });
+    if (_periodicTimer == null || !_periodicTimer!.isActive) {
+      _startPeriodicTicker();
+    }
   }
 
   void _startTimer() {
@@ -134,7 +209,9 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
   }
 
   void _pauseTimer() {
-    _periodicTimer?.cancel();
+    if (_sleepRemainingSeconds == null) {
+      _periodicTimer?.cancel();
+    }
     setState(() {
       _isRunning = false;
     });
@@ -235,6 +312,26 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
           ),
         );
 
+        if (isFinished &&
+            widget.book.status != ReadingStatus.finished.id &&
+            widget.book.finishedAt != null) {
+          final cycles = await db.sessionDao.getReadCyclesForBook(widget.book.id);
+          final nextCycle = cycles.isEmpty
+              ? 2
+              : cycles.map((c) => c.cycleNumber).reduce((a, b) => a > b ? a : b) +
+                  1;
+          await db.sessionDao.insertReadCycle(
+            ReadCyclesCompanion.insert(
+              id: _uuid.v4(),
+              bookId: widget.book.id,
+              cycleNumber: drift.Value(nextCycle),
+              startedAt: drift.Value(_sessionStartTimeMs ?? now),
+              finishedAt: drift.Value(now),
+              createdAt: now,
+            ),
+          );
+        }
+
         await _clearPersistedState();
 
         if (mounted) {
@@ -279,6 +376,27 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
             updatedAt: now,
           ),
         );
+        if (widget.book.status != ReadingStatus.finished.id &&
+            widget.book.finishedAt != null) {
+          final cycles =
+              await db.sessionDao.getReadCyclesForBook(widget.book.id);
+          final nextCycle = cycles.isEmpty
+              ? 2
+              : cycles
+                      .map((c) => c.cycleNumber)
+                      .reduce((a, b) => a > b ? a : b) +
+                  1;
+          await db.sessionDao.insertReadCycle(
+            ReadCyclesCompanion.insert(
+              id: _uuid.v4(),
+              bookId: widget.book.id,
+              cycleNumber: drift.Value(nextCycle),
+              startedAt: drift.Value(_sessionStartTimeMs ?? now),
+              finishedAt: drift.Value(now),
+              createdAt: now,
+            ),
+          );
+        }
       } else if (widget.book.status == 'tbr') {
         await db.bookDao.updateBook(
           widget.book.copyWith(
@@ -313,6 +431,8 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
     final color = Color(widget.book.spineColorHex);
     final isPro = ref.watch(isProUserProvider);
     final soundService = ref.watch(ambientSoundscapeServiceProvider);
+    final audioService = ref.watch(audiobookPlayerServiceProvider);
+    final audioState = audioService.state;
 
     return Scaffold(
       appBar: AppBar(
@@ -411,6 +531,15 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
                 ],
               ),
               const SizedBox(height: 28),
+              // Sleep Timer Countdown Controls (for audio & reading sessions)
+              _buildSleepTimerCard(audioState),
+              if (audioState.isLoaded ||
+                  (widget.book.audioPath != null &&
+                      widget.book.audioPath!.isNotEmpty)) ...[
+                const SizedBox(height: 16),
+                _buildAudiobookControlsCard(audioService, audioState, color),
+              ],
+              const SizedBox(height: 16),
               OutlinedButton.icon(
                 icon: Icon(
                   _showSoundscapeMixer
@@ -495,6 +624,213 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSleepTimerCard(AudiobookPlaybackState audioState) {
+    final remaining = _sleepRemainingSeconds;
+    final remainingAudioSecs = audioState.isLoaded &&
+            audioState.duration > audioState.position
+        ? (audioState.duration - audioState.position).inSeconds
+        : null;
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.black.withOpacity(0.08)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.bedtime_outlined, size: 18),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Sleep Timer',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+                if (remaining != null)
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      'Stops in ${Formatters.formatDuration(remaining)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onDeleted: () => _setSleepTimer(null),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Off'),
+                  selected: remaining == null,
+                  onSelected: (_) => _setSleepTimer(null),
+                ),
+                for (final mins in [15, 30, 45, 60])
+                  ChoiceChip(
+                    label: Text('${mins}m'),
+                    selected:
+                        remaining != null && _selectedSleepMinutes == mins,
+                    onSelected: (_) => _setSleepTimer(mins),
+                  ),
+                if (remainingAudioSecs != null && remainingAudioSecs > 0)
+                  ChoiceChip(
+                    label: const Text('End of Track'),
+                    selected:
+                        remaining != null && _selectedSleepMinutes == -1,
+                    onSelected: (_) =>
+                        _setSleepTimer(-1, exactSeconds: remainingAudioSecs),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAudiobookControlsCard(
+    AudiobookPlayerService audioService,
+    AudiobookPlaybackState audioState,
+    Color accentColor,
+  ) {
+    final totalMs = audioState.duration.inMilliseconds;
+    final posMs = audioState.position.inMilliseconds.clamp(
+      0,
+      totalMs > 0 ? totalMs : 1,
+    );
+
+    return Card(
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: Colors.black.withOpacity(0.08)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.headphones, size: 18),
+                    SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Audiobook Player',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                    ),
+                  ],
+                ),
+                PopupMenuButton<double>(
+                  initialValue: audioState.playbackRate,
+                  tooltip: 'Playback speed',
+                  onSelected: (rate) => audioService.setPlaybackRate(rate),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 0.75, child: Text('0.75×')),
+                    PopupMenuItem(value: 1.0, child: Text('1.0×')),
+                    PopupMenuItem(value: 1.25, child: Text('1.25×')),
+                    PopupMenuItem(value: 1.5, child: Text('1.5×')),
+                    PopupMenuItem(value: 2.0, child: Text('2.0×')),
+                  ],
+                  child: Chip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text('${audioState.playbackRate}×'),
+                  ),
+                ),
+              ],
+            ),
+            Slider(
+              value: totalMs > 0 ? posMs / totalMs : 0.0,
+              onChanged: totalMs > 0
+                  ? (v) => audioService.seek(
+                        Duration(milliseconds: (v * totalMs).round()),
+                      )
+                  : null,
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  Formatters.formatDuration(audioState.position.inSeconds),
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                ),
+                Text(
+                  Formatters.formatDuration(audioState.duration.inSeconds),
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  tooltip: 'Rewind 15 seconds',
+                  icon: const Icon(Icons.replay_10),
+                  onPressed: audioState.isLoaded
+                      ? () => audioService.skipBy(const Duration(seconds: -15))
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accentColor,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: Icon(
+                    audioState.isPlaying ? Icons.pause : Icons.play_arrow,
+                  ),
+                  label: Text(audioState.isPlaying ? 'Pause' : 'Play'),
+                  onPressed: audioState.isLoaded
+                      ? () => audioService.togglePlayPause()
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                IconButton(
+                  tooltip: 'Forward 30 seconds',
+                  icon: const Icon(Icons.forward_30),
+                  onPressed: audioState.isLoaded
+                      ? () => audioService.skipBy(const Duration(seconds: 30))
+                      : null,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

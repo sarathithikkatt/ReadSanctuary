@@ -2,10 +2,10 @@ name: ReadSanctuary CI & Release
 
 on:
   push:
-    branches: [main]
+    branches: [main, master]
     tags: ['v*']
   pull_request:
-    branches: [main]
+    branches: [main, master]
 
 permissions:
   contents: read
@@ -72,8 +72,21 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Configure Android signing keystore (when secrets provided)
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        shell: bash
+        run: |
+          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "${{ runner.temp }}/release.keystore"
+          echo "KEYSTORE_PATH=${{ runner.temp }}/release.keystore" >> "$GITHUB_ENV"
+
       - name: Build release Android App Bundle
-        run: flutter build appbundle --release
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: >-
+          flutter build appbundle --release
+          --dart-define=REVENUECAT_ANDROID_KEY=${{ secrets.REVENUECAT_ANDROID_KEY }}
 
       - name: Upload Android App Bundle artifact
         uses: actions/upload-artifact@v4
@@ -102,7 +115,9 @@ jobs:
         run: flutter pub get
 
       - name: Build Flutter iOS release config
-        run: flutter build ios --release --no-codesign --config-only
+        run: >-
+          flutter build ios --release --no-codesign --config-only
+          --dart-define=REVENUECAT_IOS_KEY=${{ secrets.REVENUECAT_IOS_KEY }}
 
       - name: Archive unsigned Runner.xcarchive
         run: |

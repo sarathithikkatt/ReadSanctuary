@@ -84,7 +84,7 @@ class ImageStorageHelper {
     return spinesDir;
   }
 
-  /// Subdirectory for uploaded/downloaded book PDFs: `<media>/pdfs/`.
+  /// Subdirectory for uploaded/downloaded book PDFs & EPUBs: `<media>/pdfs/`.
   Future<Directory> getPdfsDirectory() async {
     final mediaDir = await getMediaDirectory();
     final pdfsDir = Directory(p.join(mediaDir.path, 'pdfs'));
@@ -92,6 +92,16 @@ class ImageStorageHelper {
       await pdfsDir.create(recursive: true);
     }
     return pdfsDir;
+  }
+
+  /// Subdirectory for attached local audiobook files: `<media>/audiobooks/`.
+  Future<Directory> getAudiobooksDirectory() async {
+    final mediaDir = await getMediaDirectory();
+    final audioDir = Directory(p.join(mediaDir.path, 'audiobooks'));
+    if (!await audioDir.exists()) {
+      await audioDir.create(recursive: true);
+    }
+    return audioDir;
   }
 
   /// Converts a relative path (e.g., 'covers/123.jpg') into an absolute file system path.
@@ -304,6 +314,44 @@ class ImageStorageHelper {
     final filename =
         bookId != null ? '$bookId.$effectiveExt' : '${_uuid.v4()}.$effectiveExt';
     return savePdfBytes(bytes, filename: filename);
+  }
+
+  /// Saves raw bytes as a local audiobook file and returns relative path (`audiobooks/{filename}`).
+  Future<String> saveAudiobookBytes(
+    Uint8List bytes, {
+    String? filename,
+    String extension = 'mp3',
+  }) async {
+    final audioDir = await getAudiobooksDirectory();
+    final cleanExt = extension.replaceAll('.', '').toLowerCase();
+    final ext = cleanExt.isEmpty ? 'mp3' : cleanExt;
+    final name = filename != null
+        ? (filename.contains('.') ? filename : '$filename.$ext')
+        : '${_uuid.v4()}.$ext';
+    final file = File(p.join(audioDir.path, name));
+    await file.writeAsBytes(bytes);
+    return p.join('audiobooks', name).replaceAll(r'\', '/');
+  }
+
+  /// Opens native file picker to select an audio file and copies it into `<media>/audiobooks/`.
+  Future<String?> pickAndSaveAudiobook({String? bookId}) async {
+    const typeGroup = XTypeGroup(
+      label: 'Audiobook Audio Files',
+      extensions: ['mp3', 'm4a', 'm4b', 'wav', 'ogg', 'aac', 'flac'],
+    );
+
+    final file = await openFile(acceptedTypeGroups: [typeGroup]);
+    if (file == null) return null;
+
+    final ext = p.extension(file.name).replaceAll('.', '').toLowerCase();
+    final effectiveExt = ext.isEmpty ? 'mp3' : ext;
+    final audioDir = await getAudiobooksDirectory();
+    final name = bookId != null
+        ? '$bookId.$effectiveExt'
+        : '${_uuid.v4()}.$effectiveExt';
+    final targetFile = File(p.join(audioDir.path, name));
+    await File(file.path).copy(targetFile.path);
+    return p.join('audiobooks', name).replaceAll(r'\', '/');
   }
 }
 

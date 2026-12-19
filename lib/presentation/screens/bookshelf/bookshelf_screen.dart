@@ -8,11 +8,14 @@ import '../../providers/filtered_library_provider.dart';
 import '../../providers/library_filter_provider.dart';
 import '../../providers/series_provider.dart';
 import '../book_search/book_search_screen.dart';
+import '../opds_browser/opds_browser_screen.dart';
 import '../scanner/barcode_scanner_screen.dart';
 import '../settings_backup/settings_backup_screen.dart';
 import 'dialogs/add_book_dialog.dart';
 import 'dialogs/add_shelf_dialog.dart';
 import 'dialogs/library_filter_bottom_sheet.dart';
+import 'dialogs/tbr_roulette_sheet.dart';
+import 'lending_dashboard_screen.dart';
 import 'manage_shelves_screen.dart';
 import 'shelf_share_exporter.dart';
 import 'widgets/library_grid_view.dart';
@@ -150,6 +153,31 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                         builder: (_) => const BookSearchScreen()),
                   );
                   break;
+                case 'opds_sync':
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                        builder: (_) => const OpdsBrowserScreen()),
+                  );
+                  break;
+                case 'tbr_roulette':
+                  TbrRouletteSheet.show(
+                    context,
+                    initialShelfId: filterState.shelfId,
+                  );
+                  break;
+                case 'lending_dashboard':
+                  Navigator.of(context)
+                      .push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => const LendingDashboardScreen(),
+                    ),
+                  )
+                      .then((applyOverdue) {
+                    if (applyOverdue == true && mounted) {
+                      setState(() => _isGridLibraryMode = true);
+                    }
+                  });
+                  break;
                 case 'manage_shelves':
                   Navigator.of(context).push(
                     MaterialPageRoute(
@@ -168,6 +196,26 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
             },
             itemBuilder: (_) => const [
               PopupMenuItem(
+                value: 'tbr_roulette',
+                child: Row(
+                  children: [
+                    Icon(Icons.casino_outlined, size: 20),
+                    SizedBox(width: 8),
+                    Text('Pick Next Read (Roulette)'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'lending_dashboard',
+                child: Row(
+                  children: [
+                    Icon(Icons.handshake_outlined, size: 20),
+                    SizedBox(width: 8),
+                    Text('Lending Dashboard'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
                 value: 'manage_shelves',
                 child: Row(
                   children: [
@@ -184,6 +232,16 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                     Icon(Icons.public, size: 20),
                     SizedBox(width: 8),
                     Text('Find Free Books'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'opds_sync',
+                child: Row(
+                  children: [
+                    Icon(Icons.rss_feed, size: 20),
+                    SizedBox(width: 8),
+                    Text('OPDS & Calibre Sync'),
                   ],
                 ),
               ),
@@ -311,6 +369,15 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.casino_outlined, size: 20),
+                    tooltip: 'TBR Pick-Next Roulette',
+                    onPressed: () => TbrRouletteSheet.show(
+                      context,
+                      initialShelfId: filterState.shelfId,
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.filter_list, size: 20),
                     tooltip: 'Filter & Sort',
                     onPressed: () => LibraryFilterBottomSheet.show(context),
@@ -321,6 +388,44 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
           },
         ),
         const Divider(height: 1),
+        if (filterState.overdueLentOnly || filterState.status == 'lent')
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              children: [
+                InputChip(
+                  avatar: Icon(
+                    filterState.overdueLentOnly
+                        ? Icons.warning_amber_rounded
+                        : Icons.handshake_outlined,
+                    size: 16,
+                    color: filterState.overdueLentOnly
+                        ? Colors.red.shade700
+                        : Colors.purple.shade700,
+                  ),
+                  label: Text(
+                    filterState.overdueLentOnly
+                        ? 'Showing Overdue Lent Books'
+                        : 'Showing Lent Out Books',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  onDeleted: () {
+                    filterNotifier.setOverdueLentOnly(false);
+                    filterNotifier.setStatus(null);
+                  },
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const LendingDashboardScreen(),
+                    ),
+                  ),
+                  child: const Text('Dashboard'),
+                ),
+              ],
+            ),
+          ),
         // Books Grid / List / Series
         Expanded(
           child: filterState.isSeriesView

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../../../../core/theme/app_colors.dart';
 import '../../../providers/library_filter_provider.dart';
+import '../lending_dashboard_screen.dart';
 
 /// Mihon-inspired multi-facet Filter & Sort bottom sheet.
 class LibraryFilterBottomSheet extends ConsumerWidget {
@@ -50,7 +52,7 @@ class LibraryFilterBottomSheet extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               SizedBox(
-                height: 280,
+                height: 310,
                 child: TabBarView(
                   children: [
                     _buildFilterTab(context, filterState, notifier),
@@ -90,6 +92,47 @@ class LibraryFilterBottomSheet extends ConsumerWidget {
                   () => notifier.setStatus('tbr')),
               _buildChoiceChip('DNF', state.status == 'dnf',
                   () => notifier.setStatus('dnf')),
+              _buildChoiceChip('Lent', state.status == 'lent',
+                  () => notifier.setStatus('lent')),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              FilterChip(
+                avatar: Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: state.overdueLentOnly
+                      ? Colors.red.shade900
+                      : Colors.deepOrange,
+                ),
+                label: const Text(
+                  'Overdue Lent Only',
+                  style: TextStyle(fontSize: 12),
+                ),
+                selected: state.overdueLentOnly,
+                selectedColor: Colors.red.withOpacity(0.16),
+                onSelected: (val) => notifier.setOverdueLentOnly(val),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.handshake_outlined, size: 16),
+                label: const Text(
+                  'Lending Dashboard',
+                  style: TextStyle(fontSize: 12),
+                ),
+                onPressed: () {
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  nav.push(
+                    MaterialPageRoute(
+                      builder: (_) => const LendingDashboardScreen(),
+                    ),
+                  );
+                },
+              ),
             ],
           ),
           const SizedBox(height: 16),

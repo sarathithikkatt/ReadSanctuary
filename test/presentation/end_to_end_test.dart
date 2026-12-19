@@ -186,11 +186,31 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Settings & Data Backup'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Google Drive AppData Backup'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Google Drive AppData Backup'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Export Local .ZIP Backup'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Export Local .ZIP Backup'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Import Goodreads / StoryGraph CSV'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('Import Goodreads / StoryGraph CSV'), findsOneWidget);
 
       // Test Pro Paywall modal when tapping cloud backup as free user
+      await tester.scrollUntilVisible(
+        find.text('Google Drive AppData Backup'),
+        -200,
+        scrollable: find.byType(Scrollable).last,
+      );
       await tester.tap(find.text('Google Drive AppData Backup'));
       await tester.pumpAndSettle();
 
@@ -203,6 +223,11 @@ void main() {
       await tester.tap(unlockBtn);
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('ReadSanctuary Pro Active'),
+        -200,
+        scrollable: find.byType(Scrollable).last,
+      );
       expect(find.text('ReadSanctuary Pro Active'), findsOneWidget);
 
       // Return to bookshelf tab

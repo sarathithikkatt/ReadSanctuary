@@ -5,9 +5,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/utils/streak_calculator.dart';
 import '../../../data/local/database.dart';
+import '../../../data/local/mappers/entity_mappers.dart';
 import '../../../data/services/revenuecat_service.dart';
+import '../../../domain/models/read_cycle_stats.dart';
+import '../bookshelf/dialogs/tbr_roulette_sheet.dart';
 import '../settings_backup/dialogs/pro_paywall_sheet.dart';
 import '../timer/dialogs/log_manual_session_dialog.dart';
+import 'widgets/custom_challenges_section.dart';
 import 'widgets/format_distribution_pie_chart.dart';
 import 'widgets/monthly_pages_bar_chart.dart';
 import 'widgets/monthly_wrap_up_card.dart';
@@ -109,6 +113,11 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         title: const Text('Reading Insights & Stats'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.casino_outlined),
+            tooltip: 'Pick Next Read (TBR Roulette)',
+            onPressed: () => TbrRouletteSheet.show(context),
+          ),
+          IconButton(
             icon: const Icon(Icons.edit_calendar_outlined),
             tooltip: 'Log Past Session (Fix Streak)',
             onPressed: () => LogManualSessionDialog.show(context),
@@ -132,41 +141,57 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                 sessionEpochMs: sessions.map((s) => s.startTime),
               );
 
-              return ListView(
-                padding: const EdgeInsets.all(16.0),
-                children: [
-                  // 1. Streak Cards Row
-                  StreakCardsRow(streak: streak),
-                  const SizedBox(height: 20),
+              return StreamBuilder<List<ReadCycle>>(
+                stream: sessionDao.watchAllReadCycles(),
+                builder: (context, cycleSnap) {
+                  final readCycles = cycleSnap.data ?? const <ReadCycle>[];
+                  return ListView(
+                    padding: const EdgeInsets.all(16.0),
+                    children: [
+                      // 1. Streak Cards Row
+                      StreakCardsRow(streak: streak),
+                      const SizedBox(height: 20),
 
-                  // 2. Yearly Reading Goal Card with Edit capability
-                  YearlyGoalCard(
-                    books: books,
-                    yearlyGoal: _yearlyGoal,
-                    onEditGoal: _editYearlyGoal,
-                  ),
-                  const SizedBox(height: 24),
+                      // 2. Yearly Reading Goal Card with Edit capability
+                      YearlyGoalCard(
+                        books: books,
+                        readCycles: readCycles,
+                        yearlyGoal: _yearlyGoal,
+                        onEditGoal: _editYearlyGoal,
+                      ),
+                      const SizedBox(height: 20),
 
-                  // 3. Overall Metric Summary
-                  ReadingMetricsRow(sessions: sessions, books: books),
-                  const SizedBox(height: 28),
+                      // 2b. Custom Reading Challenges
+                      CustomChallengesSection(
+                        books: books,
+                        sessions: sessions,
+                        readCycles: readCycles,
+                      ),
+                      const SizedBox(height: 24),
 
-                  // 4. Monthly Pages Read Bar Chart
-                  MonthlyPagesBarChart(sessions: sessions),
-                  const SizedBox(height: 28),
+                      // 3. Overall Metric Summary
+                      ReadingMetricsRow(sessions: sessions, books: books),
+                      const SizedBox(height: 28),
 
-                  // 5. Book Format Distribution Pie Chart
-                  FormatDistributionPieChart(books: books),
-                  const SizedBox(height: 28),
+                      // 4. Monthly Pages Read Bar Chart
+                      MonthlyPagesBarChart(sessions: sessions),
+                      const SizedBox(height: 28),
 
-                  // 6. Monthly / Yearly Reading Wrap-Up Card & 3.0x Exporter
-                  _buildWrapUpSection(
-                    books: books,
-                    sessions: sessions,
-                    currentStreak: streak.currentStreak,
-                  ),
-                  const SizedBox(height: 32),
-                ],
+                      // 5. Book Format Distribution Pie Chart
+                      FormatDistributionPieChart(books: books),
+                      const SizedBox(height: 28),
+
+                      // 6. Monthly / Yearly Reading Wrap-Up Card & 3.0x Exporter
+                      _buildWrapUpSection(
+                        books: books,
+                        readCycles: readCycles,
+                        sessions: sessions,
+                        currentStreak: streak.currentStreak,
+                      ),
+                      const SizedBox(height: 32),
+                    ],
+                  );
+                },
               );
             },
           );
@@ -177,6 +202,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
   Widget _buildWrapUpSection({
     required List<Book> books,
+    required List<ReadCycle> readCycles,
     required List<ReadingSession> sessions,
     required int currentStreak,
   }) {
@@ -189,12 +215,21 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
         ? '${now.year} Year in Books'
         : DateFormat.yMMMM().format(now);
 
-    final finishedInPeriod = books.where((b) {
-      if (b.status != 'finished') return false;
-      final timestamp = b.finishedAt ?? b.updatedAt;
-      final finishedDate = DateTime.fromMillisecondsSinceEpoch(timestamp);
-      return !finishedDate.isBefore(periodStart);
-    }).toList();
+    final periodSummary = ReadCycleStatsHelper.summarizePeriod(
+      books: books.map(
+        (b) => BookCompletionRecord(
+          id: b.id,
+          status: b.status,
+          finishedAt: b.finishedAt,
+          updatedAt: b.updatedAt,
+        ),
+      ),
+      cycles: readCycles.map((c) => c.toEntity()),
+      startMs: periodStart.millisecondsSinceEpoch,
+    );
+    final finishedInPeriod = books
+        .where((b) => periodSummary.finishedBookIds.contains(b.id))
+        .toList();
 
     final periodSessions = sessions.where((s) {
       final dt = DateTime.fromMillisecondsSinceEpoch(s.startTime);

@@ -5,7 +5,7 @@
 [![Flutter Version](https://img.shields.io/badge/Flutter-3.24%2B-02569B?logo=flutter)](https://flutter.dev)
 [![Dart Version](https://img.shields.io/badge/Dart-3.5%2B-0175C2?logo=dart)](https://dart.dev)
 [![Architecture](https://img.shields.io/badge/Architecture-Clean%20Architecture%20%2F%20MVVM-informational)](lib/app.dart)
-[![Database](https://img.shields.io/badge/Database-Drift%20(SQLite)%20v7%20%2B%20FTS5-blue)](lib/data/local/database.dart)
+[![Database](https://img.shields.io/badge/Database-Drift%20(SQLite)%20v9%20%2B%20FTS5-blue)](lib/data/local/database.dart)
 [![State Management](https://img.shields.io/badge/State-Flutter%20Riverpod%202.x-teal)](https://riverpod.dev)
 [![User Guide](https://img.shields.io/badge/Documentation-User%20README-green)](README.md)
 
@@ -15,7 +15,7 @@
 
 ## Navigation
 - **Users:** For user instructions, features, Free vs. Pro overview, and quickstart, see [**User Guide (README.md)**](README.md).
-- **Planning & Next Phases:** For shipped feature inventory, release gaps, and candidate Phases 5–7 epics, see [**Product Roadmap (ROADMAP.md)**](ROADMAP.md), [**Requirements (requirement.md)**](requirement.md), and [**Completed Plan History (plan.md)**](plan.md).
+- **Planning & History:** For shipped feature inventory, release gaps, and post-launch ideas, see [**Product Roadmap (ROADMAP.md)**](ROADMAP.md), [**Requirements (requirement.md)**](requirement.md), and [**Completed Plan History (plan.md)**](plan.md).
 - **Engineers:** Developing, modifying, or testing ReadSanctuary? You are in the right place.
 
 ---
@@ -24,20 +24,20 @@
 1. [Architecture & Design Principles](#architecture--design-principles)
 2. [Codebase Directory Structure](#codebase-directory-structure)
 3. [Database Architecture & Drift Specifications](#database-architecture--drift-specifications)
-   - [Schema Definition (Schema v7)](#schema-definition-schema-v7)
+   - [Schema Definition (Schema v9)](#schema-definition-schema-v9)
    - [Architectural Schema Decisions](#architectural-schema-decisions)
    - [Data Access Objects (DAOs) & Reactive Streams](#data-access-objects-daos--reactive-streams)
 4. [Deep Dives: Key Systems & Algorithms](#deep-dives-key-systems--algorithms)
    - [1. Procedural 2.5D Spine Engine & Lighting Shaders](#1-procedural-25d-spine-engine--lighting-shaders)
    - [2. In-App Pure-Dart EPUB Reader Architecture](#2-in-app-pure-dart-epub-reader-architecture)
-   - [3. Audiobook Progress & Granular Sub-Ratings](#3-audiobook-progress--granular-sub-ratings)
-   - [4. Lending Reminders & Android Home Screen Widget](#4-lending-reminders--android-home-screen-widget)
-   - [5. Dual-API Book Lookup, Free eBooks & Duplicate Detection](#5-dual-api-book-lookup-free-ebooks--duplicate-detection)
+   - [3. Audiobook Progress, Playback, Reread Cycles & Granular Sub-Ratings](#3-audiobook-progress-playback-reread-cycles--granular-sub-ratings)
+   - [4. Lending Reminders, Dashboard & Android Home Screen Widget](#4-lending-reminders-dashboard--android-home-screen-widget)
+   - [5. Dual-API Lookup, OPDS/Calibre Sync & Duplicate Detection](#5-dual-api-lookup-opdscalibre-sync--duplicate-detection)
    - [6. Clean-Room CSV Import & Export Engine](#6-clean-room-csv-import--export-engine)
    - [7. Image Storage & Relative Path Contract](#7-image-storage--relative-path-contract)
-   - [8. Focus Reading Timer, Ambient Soundscapes & Streaks](#8-focus-reading-timer-ambient-soundscapes--streaks)
-   - [9. Backup Archiver, .rsbk v2 & Incremental Media Sync](#9-backup-archiver-rsbk-v2--incremental-media-sync)
-   - [10. RevenueCat & Ed25519 Offline Voucher Entitlement Engine](#10-revenuecat--ed25519-offline-voucher-entitlement-engine)
+   - [8. Focus Timer, Sleep Timer, Soundscapes, Roulette & Challenges](#8-focus-timer-sleep-timer-soundscapes-roulette--challenges)
+   - [9. Backup Archiver, .rsbk v4 Conflict Review & Media Sync](#9-backup-archiver-rsbk-v4-conflict-review--media-sync)
+   - [10. RevenueCat, Ed25519 Vouchers & Local Diagnostic Logs](#10-revenuecat-ed25519-vouchers--local-diagnostic-logs)
 5. [Local Development & Environment Setup](#local-development--environment-setup)
 6. [Testing, Stress Benchmarks & Accessibility](#testing-stress-benchmarks--accessibility)
 7. [Licensing & Clean-Room Compliance](#licensing--clean-room-compliance)
@@ -60,16 +60,16 @@ flowchart TD
     end
 
     subgraph Domain ["Domain Layer (100% Pure Dart)"]
-        Entities[BookEntity, ShelfEntity, ShelfItemEntity, ReadingSessionEntity, BookNoteEntity]
-        Models[BookMetadata, AudiobookProgress]
+        Entities[BookEntity, ShelfEntity, ShelfItemEntity, ReadingSessionEntity, BookNoteEntity, ReadCycleEntity, ReadingChallengeEntity]
+        Models[BookMetadata, AudiobookProgress, ReadCycleStatsHelper, TbrRouletteHelper, LendingStatusHelper, ReadingChallengeProgressHelper]
         RepoInterfaces[Repository & Metadata Source Interfaces]
     end
 
     subgraph Data ["Data Layer"]
         Repos[Repository Implementations]
-        DAOs[BookDao, ShelfDao, SessionDao - Drift v7 + FTS5]
+        DAOs[BookDao, ShelfDao, SessionDao - Drift v9 + FTS5]
         Duplicate[BookDuplicateDetector]
-        BackupEngine[BackupSerializer v2, RestoreBackupService, BackupArchiveService]
+        BackupEngine[BackupSerializer v4, RestoreBackupService, BackupDiffPreview, BackupArchiveService]
         DriveSync[GoogleDriveBackupService & MediaManifest SHA-256 Diff]
         Security[OfflineVoucherVerifier & ProUserNotifier]
     end
@@ -88,7 +88,7 @@ flowchart TD
 ### Core Architectural Pillars
 1. **Separation of Concerns:**
    - **`core/`**: Constants, Material 3 & shelf themes, `ColorExtractor`, `CoverCacheManager`, `ImageStorageHelper`, `Formatters`, and `StreakCalculator`.
-   - **`data/`**: Drift SQLite schemas (`AppDatabase` v7), DAOs, `EpubService`, REST clients, `OfflineVoucherVerifier`, `LendingReminderService`, `AmbientSoundscapeService`, `.rsbk` v2 & `.zip` backup engines.
+   - **`data/`**: Drift SQLite schemas (`AppDatabase` v9), DAOs, `EpubService`, `OpdsCatalogService`, REST clients, `OfflineVoucherVerifier`, `LendingReminderService`, `AmbientSoundscapeService`, `AudiobookPlayerService`, `.rsbk` v4 (`BackupDiffPreview`) & `.zip` backup engines.
    - **`domain/`**: Pure Dart entities, `AudiobookProgress`, and repository/source abstractions with zero Flutter or Drift imports.
    - **`presentation/`**: Flutter screens, custom painters, 2.5D/3D book widgets, Riverpod providers (`filteredBooksProvider`, `seriesListProvider`).
 2. **Local-First Data Ownership:** All structured data operations read from and write to SQLite via Drift.
@@ -108,35 +108,36 @@ lib/
 │   ├── theme/                              # AppColors, AppTheme, ShelfThemes, ShelfLightingStyle
 │   └── utils/                              # ColorExtractor, CoverCacheManager, Formatters, ImageStorageHelper, StreakCalculator
 ├── data/
-│   ├── backup/                             # BackupSerializer (v2), BackupDeserializer, RestoreBackupService
+│   ├── backup/                             # BackupSerializer (v4), BackupDeserializer, RestoreBackupService, BackupDiffPreview
 │   ├── local/
-│   │   ├── database.dart                   # Drift AppDatabase (Schema v7 + FTS5)
+│   │   ├── database.dart                   # Drift AppDatabase (Schema v9 + FTS5)
 │   │   ├── duplicate_detector.dart         # BookDuplicateDetector (ISBN-10/13 + normalized title/author)
 │   │   ├── stress_seed.dart                # LargeLibrarySeeder (2,000 books / 50 shelves / 5,000 notes)
 │   │   ├── daos/                           # BookDao, ShelfDao, SessionDao
 │   │   ├── mappers/                        # Entity <-> Drift Companion mappers
-│   │   └── tables/                         # Books, BookNotes, BookShelves, ReadingSessions, ShelfItems, Shelves
-│   ├── remote/                             # BookLookupService, MetadataAggregatorService, FreeBookService, GoogleBooksApi, OpenLibraryApi
+│   │   └── tables/                         # Books, BookNotes, BookShelves, ReadCycles, ReadingChallenges, ReadingSessions, ShelfItems, Shelves
+│   ├── remote/                             # BookLookupService, MetadataAggregatorService, FreeBookService, OpdsCatalogService, GoogleBooksApi, OpenLibraryApi
 │   ├── repositories/                       # Repository implementations
-│   └── services/                           # AmbientSoundscapeService, BackupArchiveService, CsvImportService, CustomPropsService, EpubService,
-│                                           # GoogleDriveBackupService, LendingReminderService, OfflineVoucherVerifier, RevenueCatService, ShelfWidgetService
+│   └── services/                           # AmbientSoundscapeService, AudiobookPlayerService, BackupArchiveService, CsvImportService, CustomPropsService,
+│                                           # DiagnosticLogService, EpubService, GoogleDriveBackupService, LendingReminderService, OfflineVoucherVerifier, RevenueCatService, ShelfWidgetService
 ├── domain/                                 # 100% Pure Dart Layer
-│   ├── entities/                           # BookEntity, BookNoteEntity, ReadingSessionEntity, ShelfEntity, ShelfItemEntity
-│   ├── models/                             # BookMetadata, AudiobookProgress
+│   ├── entities/                           # BookEntity, BookNoteEntity, ReadCycleEntity, ReadingChallengeEntity, ReadingSessionEntity, ShelfEntity, ShelfItemEntity
+│   ├── models/                             # BookMetadata, AudiobookProgress, LendingStatusHelper, ReadCycleStatsHelper, ReadingChallengeProgressHelper, TbrRouletteHelper
 │   ├── repositories/                       # Abstract repository contracts
 │   └── sources/                            # BookMetadataSource
 └── presentation/
     ├── providers/                          # filteredBooksProvider, libraryFilterProvider, seriesListProvider, providers, repository_providers, sources_providers
     ├── screens/
-    │   ├── bookshelf/                      # BookshelfScreen, LibraryGridView, WoodenShelfRow, ShelfSection, OnboardingCtaCard, ManageShelvesScreen
-    │   ├── book_detail/                    # BookDetailScreen, EditBookDialog, OcrQuoteScanner
+    │   ├── bookshelf/                      # BookshelfScreen, LendingDashboardScreen, LibraryGridView, TbrRouletteSheet, WoodenShelfRow, ShelfSection, OnboardingCtaCard, ManageShelvesScreen
+    │   ├── book_detail/                    # BookDetailScreen, BookActionButtons, BookNotesSection, ReadCyclesSection, EditBookDialog, OcrQuoteScanner
     │   ├── book_search/                    # BookSearchScreen
-    │   ├── epub_reader/                    # EpubReaderScreen, EpubProgressHelper
+    │   ├── epub_reader/                    # EpubReaderScreen, EpubHighlightHelper, EpubProgressHelper
+    │   ├── opds_browser/                   # OpdsBrowserScreen
     │   ├── pdf_reader/                     # PdfReaderScreen
     │   ├── scanner/                        # BarcodeScannerScreen
-    │   ├── settings_backup/                # SettingsBackupScreen, GiftRedeemDialog, ProPaywallSheet
+    │   ├── settings_backup/                # SettingsBackupScreen, DiagnosticLogsScreen, GiftRedeemDialog, ProPaywallSheet, RsbkConflictReviewSheet
     │   ├── spine_cropper/                  # SpineCropperScreen
-    │   ├── stats/                          # StatsScreen, YearlyGoalCard, MonthlyWrapUpCard, WrapUpExporter
+    │   ├── stats/                          # StatsScreen, CustomChallengesSection, YearlyGoalCard, MonthlyWrapUpCard, WrapUpExporter
     │   └── timer/                          # ReadingTimerScreen, LogManualSessionDialog
     └── widgets/                            # CoverImageCard, ShelfHomeWidgetView
 tool/
@@ -155,12 +156,12 @@ test_driver/
 
 ## Database Architecture & Drift Specifications
 
-### Schema Definition (Schema v7)
+### Schema Definition (Schema v9)
 
 `AppDatabase` uses **Drift** on top of SQLite with WAL mode and SQLite FTS5 full-text search:
 
 ```sql
--- Schema Version 7
+-- Schema Version 9
 CREATE TABLE books (
   id TEXT NOT NULL,
   isbn13 TEXT NULL,
@@ -180,6 +181,7 @@ CREATE TABLE books (
   back_cover_path TEXT NULL,
   custom_spine_path TEXT NULL,
   pdf_path TEXT NULL,
+  audio_path TEXT NULL,                      -- Schema v8: Relative path to attached local audiobook file
   last_read_page INTEGER NOT NULL DEFAULT 1,
   last_read_paragraph_index INTEGER NULL,   -- Schema v7: 0-based EPUB paragraph resume index
   total_duration_minutes INTEGER NULL,      -- Schema v7: Audiobook total duration (minutes)
@@ -194,6 +196,39 @@ CREATE TABLE books (
   rating_writing REAL NULL,
   rating_pacing REAL NULL,
   last_read_at INTEGER NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER NULL,
+  PRIMARY KEY (id)
+);
+
+-- Schema v8: Persistent EPUB highlight coordinates & annotations on book_notes
+--   book_notes adds: paragraph_index INTEGER NULL, highlight_color TEXT NULL, annotation TEXT NULL
+-- Schema v8: Dated reread completion cycles preserving original books.finished_at
+CREATE TABLE read_cycles (
+  id TEXT NOT NULL,
+  book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+  cycle_number INTEGER NOT NULL,
+  started_at INTEGER NULL,
+  finished_at INTEGER NOT NULL,
+  notes TEXT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER NULL,
+  PRIMARY KEY (id)
+);
+
+-- Schema v9: User-defined custom reading challenges across books, pages, or minutes
+CREATE TABLE reading_challenges (
+  id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT NULL,
+  metric_type TEXT NOT NULL DEFAULT 'books',
+  target_value INTEGER NOT NULL,
+  start_date_ms INTEGER NOT NULL,
+  end_date_ms INTEGER NOT NULL,
+  filter_format TEXT NULL,
+  filter_shelf_id TEXT NULL,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
   deleted_at INTEGER NULL,
@@ -218,6 +253,8 @@ CREATE VIRTUAL TABLE books_fts USING fts5(
    - `from < 5`: `back_cover_path`
    - `from < 6`: `last_read_at`, `deleted_at`, `shelves` timestamps, `book_shelves`, `books_fts` virtual table & sync triggers
    - `from < 7`: `last_read_paragraph_index`, `total_duration_minutes`, `listened_duration_minutes`, `lent_at`, `remind_after_days`
+   - `from < 8`: `books.audio_path`, `book_notes` (`paragraph_index`, `highlight_color`, `annotation`), and `read_cycles` table + indices (verified via Drift `SchemaVerifier` in `test/data/local/migration_v8_test.dart`)
+   - `from < 9`: `reading_challenges` table + date index (verified via Drift `SchemaVerifier` in `test/data/local/migration_v9_test.dart`)
 2. **SQLite Pragmas:**
    - `PRAGMA foreign_keys = ON;` enforced in `MigrationStrategy.beforeOpen`.
    - `PRAGMA wal_checkpoint(FULL);` executed in `AppDatabase.checkpointWal()` before `.rsbk` or `.zip` export.
@@ -225,9 +262,9 @@ CREATE VIRTUAL TABLE books_fts USING fts5(
    Clears `books_fts`, repopulates rows from `books` and `book_notes`, runs `INSERT INTO books_fts(books_fts) VALUES('rebuild');`, and calls `markTablesUpdated({books})` inside a single transaction.
 
 ### Data Access Objects (DAOs) & Reactive Streams
-* **`BookDao`**: `watchAllBooks`, `watchSearchBooksFts`, `searchBooksFts`, `rebuildFtsIndex`, `updateBookEpubProgress`, `insertBookNote`, `findDuplicateBook`, `watchBooksBySeries`.
-* **`ShelfDao`**: `watchAllShelves`, `watchItemsWithBooksForShelf`, `moveShelfItem`, `reorderShelfItems`.
-* **`SessionDao`**: `watchSessionsForBook`, `watchNotesForBook`, `watchBookmarksForBook`.
+* **`BookDao`**: `watchAllBooks`, `watchSearchBooksFts`, `searchBooksFts`, `rebuildFtsIndex`, `updateBookEpubProgress`, `updateBookAudioPath`, `updateBookStatus`, `markBookReturned`, `insertBookNote`, `findDuplicateBook`, `watchBooksBySeries`.
+* **`ShelfDao`**: `watchAllShelves`, `watchAllShelfItems`, `watchItemsWithBooksForShelf`, `moveShelfItem`, `reorderShelfItems`.
+* **`SessionDao`**: `watchSessionsForBook`, `watchNotesForBook`, `watchQuotesForBook`, `updateBookNoteHighlight`, `watchBookmarksForBook`, `watchReadCyclesForBook`, `watchAllReadCycles`, `watchAllReadingChallenges`, `upsertReadingChallenge`, `softDeleteReadingChallenge`.
 
 ---
 
@@ -237,16 +274,16 @@ CREATE VIRTUAL TABLE books_fts USING fts5(
 `BookSpine25DWidget` calculates spine width `(pageCount.clamp(80, 1200) / 14.0).clamp(26.0, 62.0)` and height from `BookFormat`, applies `ColorExtractor` contrast typography, and composites a 5-stop cylindrical `LinearGradient`. `WoodenShelfRow` supports optional `ShelfLightingStyle` overlays (`warm_sconce`, `fairy_lights`, `moonlight`) gated by `ProFeatureGate`.
 
 ### 2. In-App Pure-Dart EPUB Reader Architecture
-`EpubService` unpacks `.epub` archives natively using `archive` + `xml`. `EpubReaderScreen` tracks top visible paragraph index via `EpubProgressHelper` (`WidgetsBindingObserver` + `ScrollController` + `GlobalKey` viewport geometry) and wraps each chapter `ListView.builder` inside `SelectionArea` with a **Save Quote** context menu action persisted via `BookDao.insertBookNote`.
+`EpubService` unpacks `.epub` archives natively using `archive` + `xml`. `EpubReaderScreen` bundles static SIL OFL 1.1 `Literata` (Serif) and `AtkinsonHyperlegible` (Accessible) `.ttf` fonts (`assets/fonts/`), tracks top visible paragraph index via `EpubProgressHelper` (`WidgetsBindingObserver` + `ScrollController` + `GlobalKey` viewport geometry), and wraps each chapter `ListView.builder` inside `SelectionArea` with **Save Quote** and **Highlight Mint** context menu actions. `EpubHighlightHelper` splits paragraph prose into `HighlightSegment` runs for persistent inline amber/mint highlights (`paragraph_index`, `highlight_color`, `annotation`), with tap-to-edit highlight annotation/color/delete sheets and reread-safe `_recordReadingSession()` logging (`ReadCycles`) that preserves original `books.finishedAt`.
 
-### 3. Audiobook Progress & Granular Sub-Ratings
-`AudiobookProgress` (`lib/domain/models/audiobook_progress.dart`) computes clamped `listenedDurationMinutes / totalDurationMinutes` ratios and parses/formats `hh:mm` strings for `BookEntity.progress`, `EditBookDialog`, `AddBookDialog`, and `ReadingTimerScreen`.
+### 3. Audiobook Progress, Playback, Reread Cycles & Granular Sub-Ratings
+`AudiobookProgress` (`lib/domain/models/audiobook_progress.dart`) computes clamped `listenedDurationMinutes / totalDurationMinutes` ratios and parses/formats `hh:mm` strings for `BookEntity.progress`, `EditBookDialog`, `AddBookDialog`, and `ReadingTimerScreen`. `ImageStorageHelper.pickAndSaveAudiobook` stores local audio under `<AppDocs>/media/audiobooks/` (`books.audio_path`), and `AudiobookPlayerService` (`audioplayers`) provides in-app playback/seek controls surfaced in `BookActionButtons` and `ReadingTimerScreen`. Multiple dated read-throughs are stored in `read_cycles`, managed in `ReadCyclesSection`, and summarized without double-counting by `ReadCycleStatsHelper` (`StatsScreen`, `YearlyGoalCard`).
 
-### 4. Lending Reminders & Android Home Screen Widget
-`LendingReminderService` hashes each `book.id` deterministically (32-bit FNV-1a masked to 31 bits) and uses `flutter_local_notifications` (`zonedSchedule`) at `lentAt + remindAfterDays` when status is `lent`, calling `cancel(id)` on status change or deletion.
+### 4. Lending Reminders, Dashboard & Android Home Screen Widget
+`LendingReminderService` hashes each `book.id` deterministically (32-bit FNV-1a masked to 31 bits) and uses `flutter_local_notifications` (`zonedSchedule`) at `lentAt + remindAfterDays` when status is `lent`, calling `cancel(id)` on return, status change, or deletion. `LendingStatusHelper` computes days out, due dates, overdue urgency sorting (`LendingDashboardScreen`), and `overdueLentOnly` filtering (`filteredBooksProvider` / `LibraryFilterBottomSheet`), paired with shared `BookDao.markBookReturned` actions in both `LendingDashboardScreen` and `BookDetailHeader`.
 
-### 5. Dual-API Book Lookup, Free eBooks & Duplicate Detection
-`BookLookupService` and `MetadataAggregatorService` combine `GoogleBooksApi` and `OpenLibraryApi`. `BookDuplicateDetector` converts ISBN-10 to canonical ISBN-13 (with EAN-13 check digit calculation) and compares normalized `(title, author)` pairs across `BarcodeScannerScreen`, `BookSearchScreen`, `AddBookDialog`, and `CsvImportService`.
+### 5. Dual-API Lookup, OPDS/Calibre Sync & Duplicate Detection
+`BookLookupService` and `MetadataAggregatorService` combine `GoogleBooksApi` and `OpenLibraryApi`. `OpdsCatalogService` parses OPDS 1.2 Atom/XML feeds (`package:xml`), resolves relative Calibre Wi-Fi links (`/opds/...`), handles OpenSearch templates, pagination, and optional session HTTP Basic Auth, and downloads EPUB/PDFs into `<AppDocs>/media/pdfs/` via `OpdsBrowserScreen`. `BookDuplicateDetector` converts ISBN-10 to canonical ISBN-13 (with EAN-13 check digit) and compares normalized `(title, author)` pairs across `BarcodeScannerScreen`, `BookSearchScreen`, `OpdsBrowserScreen`, `AddBookDialog`, and `CsvImportService`.
 
 ### 6. Clean-Room CSV Import & Export Engine
 `CsvImportService` parses Goodreads (`="978..."` Excel formulas), StoryGraph, and generic CSVs, supporting `CsvDuplicateStrategy.skip`, `flag`, and `allow` with user prompt confirmation in `SettingsBackupScreen`.
@@ -254,14 +291,14 @@ CREATE VIRTUAL TABLE books_fts USING fts5(
 ### 7. Image Storage & Relative Path Contract
 `ImageStorageHelper` stores media strictly relative to `<ApplicationDocumentsDirectory>/media/`.
 
-### 8. Focus Reading Timer, Ambient Soundscapes & Streaks
-`ReadingTimerScreen` persists stopwatch state in `SharedPreferences` across OS kills, tracks audiobook `hh:mm` sessions when `format == 'audiobook'`, and integrates `AmbientSoundscapeService` (`audioplayers`) looping `assets/audio/*.wav` tracks (`rain.wav` free; `fireplace.wav`, `library.wav`, `forest_wind.wav` Pro).
+### 8. Focus Timer, Sleep Timer, Soundscapes, Roulette & Challenges
+`ReadingTimerScreen` persists stopwatch state in `SharedPreferences` across OS kills, tracks audiobook `hh:mm` sessions when `format == 'audiobook'`, integrates `AmbientSoundscapeService` (`audioplayers`) looping `assets/audio/*.wav` tracks (`rain.wav` free; `fireplace.wav`, `library.wav`, `forest_wind.wav` Pro), and offers configurable sleep timer presets (`Off`, `15m`, `30m`, `45m`, `60m`, `End of Track`) that trigger graceful `AmbientSoundscapeService.fadeOutAndPause` + `AudiobookPlayerService` pause when expired. For daily discovery and motivation, `TbrRouletteHelper` (`TbrRouletteSheet`) randomly picks TBR candidates filtered by format, length bracket, mood, keyword, or shelf, while `ReadingChallengeProgressHelper` evaluates user-created `ReadingChallenges` across `StatsScreen` (`CustomChallengesSection`).
 
-### 9. Backup Archiver, .rsbk v2 & Incremental Media Sync
-`BackupSerializer` exports `schema_version: 2` `.rsbk` Gzipped JSON snapshots preserving all Schema v7 fields across LWW `RestoreBackupService` merges while staying backward-compatible with `schema_version: 1` backups. `GoogleDriveBackupService.computeMediaSyncPlan` diffs local vs. remote `media_manifest.json` SHA-256 digests (`toUpload`, `toDownload`, `unchanged`, `skippedEbooks`) honoring `includeEbooks`.
+### 9. Backup Archiver, .rsbk v4 Conflict Review & Media Sync
+`BackupSerializer` exports `schema_version: 4` `.rsbk` Gzipped JSON snapshots preserving all Schema v9 fields (including reread cycles, custom challenges, highlight coordinates/annotations, and `audio_path`) while staying backward-compatible with `v1`, `v2`, and `v3` backups. Before applying local or Google Drive `.rsbk` restores, `RestoreBackupService.computeDiffPreview` produces a `BackupDiffPreview` surfaced in `RsbkConflictReviewSheet` so users can inspect field diffs and toggle per-book `ConflictResolution.useBackup` vs `keepLocal` overrides or overwrite mode. `GoogleDriveBackupService.computeMediaSyncPlan` diffs local vs. remote `media_manifest.json` SHA-256 digests (`toUpload`, `toDownload`, `unchanged`, `skippedEbooks`) honoring `includeEbooks`.
 
-### 10. RevenueCat & Ed25519 Offline Voucher Entitlement Engine
-`ProUserNotifier` and `OfflineVoucherVerifier` verify `RS1.<base64url_payload>.<base64url_sig>` tokens using `Ed25519` (`package:cryptography`). Only the public key is shipped in `OfflineVoucherVerifier`; private signing keys remain offline in `tool/voucher_cli.dart`. Legacy hardcoded promo codes and pattern prefixes have been removed. The 7-tap version footer in `SettingsBackupScreen` restricts debug toggles to `kDebugMode`, opening only `GiftRedeemDialog` in release builds.
+### 10. RevenueCat, Ed25519 Vouchers & Local Diagnostic Logs
+`ProUserNotifier` resolves `--dart-define` platform SDK keys via `RevenueCatConfig` (`REVENUECAT_ANDROID_KEY`, `REVENUECAT_IOS_KEY`, `REVENUECAT_MACOS_KEY`, `REVENUECAT_API_KEY`), loads offerings/packages through `RevenueCatGateway`, and works alongside `OfflineVoucherVerifier` (`Ed25519` over `RS1.<payload>.<sig>` tokens; private keys stay offline in `tool/voucher_cli.dart`). The 7-tap version footer in `SettingsBackupScreen` restricts debug toggles to `kDebugMode`, opening only `GiftRedeemDialog` in release builds. `DiagnosticLogService` captures global Flutter/async errors and service warnings locally under `<AppDocs>/logs/diagnostics.jsonl` with token/key redaction for inspection and export in `DiagnosticLogsScreen`.
 
 ---
 
@@ -284,19 +321,19 @@ dart run tool/voucher_cli.dart sign --private-key <BASE64_SEED> --id club-2026 -
 
 ## Testing, Stress Benchmarks & Accessibility
 
-* **Unit, DAO, Service, Golden & Widget Tests (`45` offline test suites, `191` test cases):**
+* **Unit, DAO, Service, Golden & Widget Tests (`59` offline test suites, `229` test cases):**
   `flutter test --coverage --exclude-tags integration` (plus `@Tags(['integration'])` network API smoke tests in `test/data/live_integrations_test.dart`).
 * **Documentation Integrity Check:** `dart run tool/check_markdown_links.dart` validates all relative file/image links and `#anchor` slugs across all root Markdown documents.
 * **Large-Library Stress Test:** Deterministic 2,000-book / 50-shelf / 5,000-note seeder (`lib/data/local/stress_seed.dart`) exercised by `integration_test/large_library_perf_test.dart`. Executed on `windows-x64` (`flutter test -d windows integration_test/large_library_perf_test.dart`) achieving **12.35 ms** avg FTS5 query latency and **14.07 ms** build / **13.85 ms** raster frame averages across 225 scroll frames (with `test_driver/perf_driver.dart` ready for `flutter drive --profile`).
 * **Accessibility & Dynamic Type Audit:** `test/presentation/accessibility_test.dart` verifies `textContrastGuideline`, `labeledTapTargetGuideline`, semantics on `BookSpine25DWidget`, `Interactive3dBookViewer`, and `ShelfPropWidget`, and `TextScaler.linear(2.0)` zero-overflow rendering across primary screens.
-* **CI/CD Automation (`.github/workflows/ci.yml`):** Automates `flutter pub get`, `dart run tool/check_markdown_links.dart`, `flutter analyze --fatal-infos --fatal-warnings lib/`, `flutter test --coverage --exclude-tags integration`, and tagged `v*` Android App Bundle (`.aab`) + unsigned iOS `.xcarchive` builds. *(Note: ensure `/test/` is untracked from `.gitignore` before relying on remote GitHub Actions test execution.)*
+* **CI/CD Automation (`.github/workflows/ci.yml`):** Automates `flutter pub get`, `dart run tool/check_markdown_links.dart`, `flutter analyze --fatal-infos --fatal-warnings lib/`, `flutter test --coverage --exclude-tags integration`, and tagged `v*` Android App Bundle (`.aab`, signed when keystore secrets are configured) + unsigned iOS `.xcarchive` builds.
 
 ---
 
 ## Licensing & Clean-Room Compliance
 
 * **Clean-Room Guarantee:** ReadSanctuary does not incorporate or derive code from GPL-licensed software.
-* **Allowed Dependencies:** Only permissive open-source licenses (**MIT**, **BSD-2-Clause**, **BSD-3-Clause**, **Apache-2.0**).
+* **Allowed Dependencies:** Only permissive open-source licenses (**MIT**, **BSD-2-Clause**, **BSD-3-Clause**, **Apache-2.0**, and **SIL OFL 1.1** for bundled fonts).
 
 ---
 

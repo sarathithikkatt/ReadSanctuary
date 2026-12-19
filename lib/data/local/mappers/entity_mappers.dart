@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import '../../../domain/entities/book_entity.dart';
 import '../../../domain/entities/book_note_entity.dart';
+import '../../../domain/entities/read_cycle_entity.dart';
+import '../../../domain/entities/reading_challenge_entity.dart';
 import '../../../domain/entities/reading_session_entity.dart';
 import '../../../domain/entities/shelf_entity.dart';
 import '../../../domain/entities/shelf_item_entity.dart';
@@ -39,6 +41,7 @@ extension BookMapper on Book {
       backCoverPath: backCoverPath,
       customSpinePath: customSpinePath,
       pdfPath: pdfPath,
+      audioPath: audioPath,
       lastReadPage: lastReadPage,
       lastReadParagraphIndex: lastReadParagraphIndex,
       totalDurationMinutes: totalDurationMinutes,
@@ -81,6 +84,7 @@ extension BookEntityMapper on BookEntity {
       backCoverPath: Value(backCoverPath),
       customSpinePath: Value(customSpinePath),
       pdfPath: Value(pdfPath),
+      audioPath: Value(audioPath),
       lastReadPage: Value(lastReadPage),
       lastReadParagraphIndex: Value(lastReadParagraphIndex),
       totalDurationMinutes: Value(totalDurationMinutes),
@@ -194,6 +198,9 @@ extension BookNoteMapper on BookNote {
       noteType: noteType,
       content: content,
       pageNumber: pageNumber,
+      paragraphIndex: paragraphIndex,
+      highlightColor: highlightColor,
+      annotation: annotation,
       createdAt: createdAt,
     );
   }
@@ -207,7 +214,78 @@ extension BookNoteEntityMapper on BookNoteEntity {
       noteType: Value(noteType),
       content: Value(content),
       pageNumber: Value(pageNumber),
+      paragraphIndex: Value(paragraphIndex),
+      highlightColor: Value(highlightColor),
+      annotation: Value(annotation),
       createdAt: Value(createdAt),
+    );
+  }
+}
+
+extension ReadCycleMapper on ReadCycle {
+  ReadCycleEntity toEntity() {
+    return ReadCycleEntity(
+      id: id,
+      bookId: bookId,
+      cycleNumber: cycleNumber,
+      startedAt: startedAt,
+      finishedAt: finishedAt,
+      rating: rating,
+      notes: notes,
+      createdAt: createdAt,
+    );
+  }
+}
+
+extension ReadCycleEntityMapper on ReadCycleEntity {
+  ReadCyclesCompanion toCompanion() {
+    return ReadCyclesCompanion(
+      id: Value(id),
+      bookId: Value(bookId),
+      cycleNumber: Value(cycleNumber),
+      startedAt: Value(startedAt),
+      finishedAt: Value(finishedAt),
+      rating: Value(rating),
+      notes: Value(notes),
+      createdAt: Value(createdAt),
+    );
+  }
+}
+
+extension ReadingChallengeMapper on ReadingChallenge {
+  ReadingChallengeEntity toEntity() {
+    return ReadingChallengeEntity(
+      id: id,
+      title: title,
+      description: description,
+      metricType: metricType,
+      targetValue: targetValue,
+      startDateMs: startDateMs,
+      endDateMs: endDateMs,
+      filterFormat: filterFormat,
+      filterShelfId: filterShelfId,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+      deletedAt: deletedAt,
+    );
+  }
+}
+
+extension ReadingChallengeEntityMapper on ReadingChallengeEntity {
+  ReadingChallengesCompanion toCompanion() {
+    return ReadingChallengesCompanion(
+      id: Value(id),
+      title: Value(title),
+      description: Value(description),
+      metricType: Value(metricType),
+      targetValue: Value(targetValue),
+      startDateMs: Value(startDateMs),
+      endDateMs: Value(endDateMs),
+      filterFormat: Value(filterFormat),
+      filterShelfId: Value(filterShelfId),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: Value(deletedAt),
     );
   }
 }

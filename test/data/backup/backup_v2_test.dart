@@ -53,7 +53,7 @@ void main() {
 
     final bytes = await serializer.serializeDatabase(db);
     final snapshot = await deserializer.deserializeBytes(bytes);
-    expect(snapshot.schemaVersion, 2);
+    expect(snapshot.schemaVersion, BackupSerializer.currentSchemaVersion);
 
     // Restore into a fresh DB containing an older version of the same book
     final targetDb = AppDatabase(NativeDatabase.memory());

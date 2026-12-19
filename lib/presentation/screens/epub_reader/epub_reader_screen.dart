@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,6 +12,7 @@ import '../../../core/constants/reading_statuses.dart';
 import '../../../core/utils/image_storage_helper.dart';
 import '../../../data/local/database.dart';
 import '../../../data/services/epub_service.dart';
+import 'epub_highlight_helper.dart';
 import 'epub_progress_helper.dart';
 
 enum EpubThemeMode {
@@ -74,18 +76,20 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
   int _sessionStartTime = 0;
 
   double _fontSize = 17.0;
-  String _fontFamily = 'Serif'; // 'Serif', 'Sans', 'Monospace'
+  String _fontFamily = 'Serif'; // 'Serif', 'Accessible', 'Sans', 'Monospace'
   EpubThemeMode _themeMode = EpubThemeMode.sepia;
 
   late PageController _pageController;
   final Map<int, ScrollController> _scrollControllers = {};
   final Map<int, GlobalKey> _chapterViewportKeys = {};
   final Map<int, Map<int, GlobalKey>> _paragraphKeys = {};
+  final List<TapGestureRecognizer> _highlightRecognizers = [];
   String? _selectedText;
   BookDao? _cachedBookDao;
   SessionDao? _cachedSessionDao;
 
   List<BookNote> _bookmarks = [];
+  List<BookNote> _quotes = [];
 
   @override
   void initState() {
@@ -105,6 +109,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
     _loadPreferences();
     _loadEpub();
     _loadBookmarks();
+    _loadQuotes();
   }
 
   ScrollController _controllerForChapter(int chapterIdx) {
@@ -181,9 +186,28 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
     } catch (_) {}
   }
 
+  Future<void> _loadQuotes() async {
+    try {
+      final quotes = await _sessionDao.getQuotesForBook(widget.book.id);
+      if (mounted) {
+        setState(() {
+          _quotes = quotes;
+        });
+      }
+    } catch (_) {}
+  }
+
+  void _disposeHighlightRecognizers() {
+    for (final rec in _highlightRecognizers) {
+      rec.dispose();
+    }
+    _highlightRecognizers.clear();
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _disposeHighlightRecognizers();
     unawaited(_persistCurrentPosition());
     _recordReadingSession();
     _pageController.dispose();
@@ -315,9 +339,23 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
     });
   }
 
-  Future<void> _saveSelectedQuote(String quoteText, int chapterNumber) async {
+  Future<void> _saveSelectedQuote(
+    String quoteText,
+    int chapterIdx, {
+    String highlightColor = EpubHighlightHelper.colorAmber,
+  }) async {
     final clean = quoteText.trim();
     if (clean.isEmpty) return;
+    final chapterNumber = chapterIdx + 1;
+    final paragraphs = _epubBook != null && chapterIdx < _epubBook!.chapters.length
+        ? _epubBook!.chapters[chapterIdx].paragraphs
+        : const <String>[];
+    final paragraphIdx = EpubHighlightHelper.resolveParagraphIndex(
+      paragraphs: paragraphs,
+      selectedText: clean,
+      hintIndex: _currentParagraphIndex,
+    );
+
     await _bookDao.insertBookNote(
       BookNotesCompanion.insert(
         id: _uuid.v4(),
@@ -325,17 +363,163 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
         noteType: 'quote',
         content: clean,
         pageNumber: drift.Value(chapterNumber),
+        paragraphIndex: drift.Value(paragraphIdx),
+        highlightColor: drift.Value(highlightColor),
         createdAt: DateTime.now().millisecondsSinceEpoch,
       ),
     );
+    await _loadQuotes();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Quote saved from Chapter $chapterNumber! ✨'),
+          content: Text('Quote highlighted in Chapter $chapterNumber! ✨'),
           duration: const Duration(seconds: 2),
         ),
       );
     }
+  }
+
+  Future<void> _showHighlightEditorSheet(BookNote note) async {
+    final annotationCtrl = TextEditingController(text: note.annotation ?? '');
+    var selectedColor = note.highlightColor ?? EpubHighlightHelper.colorAmber;
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _themeMode.backgroundColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final isDark = _themeMode == EpubThemeMode.night;
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                18,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Highlight & Note (Ch ${note.pageNumber ?? 1})',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: _themeMode.textColor,
+                          ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.close, color: _themeMode.textColor),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: EpubHighlightHelper.backgroundColorFor(
+                          selectedColor,
+                          isDark: isDark,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '"${note.content}"',
+                        style: TextStyle(
+                          fontStyle: FontStyle.italic,
+                          fontSize: 14,
+                          color: _themeMode.textColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('Amber'),
+                          selected:
+                              selectedColor == EpubHighlightHelper.colorAmber,
+                          onSelected: (_) => setSheetState(
+                            () =>
+                                selectedColor = EpubHighlightHelper.colorAmber,
+                          ),
+                        ),
+                        ChoiceChip(
+                          label: const Text('Mint'),
+                          selected:
+                              selectedColor == EpubHighlightHelper.colorMint,
+                          onSelected: (_) => setSheetState(
+                            () => selectedColor = EpubHighlightHelper.colorMint,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: annotationCtrl,
+                      maxLines: 3,
+                      style: TextStyle(color: _themeMode.textColor),
+                      decoration: InputDecoration(
+                        labelText: 'Personal Note (optional)',
+                        labelStyle: TextStyle(
+                          color: _themeMode.textColor.withOpacity(0.7),
+                        ),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        TextButton.icon(
+                          icon: const Icon(Icons.delete_outline,
+                              color: Colors.redAccent),
+                          label: const Text(
+                            'Remove',
+                            style: TextStyle(color: Colors.redAccent),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop('delete'),
+                        ),
+                        ElevatedButton(
+                          onPressed: () => Navigator.of(ctx).pop('save'),
+                          child: const Text('Save Note'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (action == 'delete') {
+      await _sessionDao.deleteNote(note.id);
+      await _loadQuotes();
+    } else if (action == 'save') {
+      final cleaned = annotationCtrl.text.trim();
+      await _sessionDao.updateBookNoteHighlight(
+        id: note.id,
+        highlightColor: selectedColor,
+        annotation: cleaned.isEmpty ? null : cleaned,
+      );
+      await _loadQuotes();
+    }
+    annotationCtrl.dispose();
   }
 
   Future<void> _recordReadingSession() async {
@@ -372,10 +556,33 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
             status: isFinished ? ReadingStatus.finished.id : widget.book.status,
             finishedAt: isFinished
                 ? drift.Value(widget.book.finishedAt ?? now)
-                : const drift.Value(null),
+                : drift.Value(widget.book.finishedAt),
             updatedAt: now,
           ),
         );
+
+        if (isFinished && widget.book.status != ReadingStatus.finished.id) {
+          final existingCycles =
+              await _sessionDao.getReadCyclesForBook(widget.book.id);
+          if (existingCycles.isNotEmpty || widget.book.finishedAt != null) {
+            final nextCycle = existingCycles.isEmpty
+                ? 2
+                : existingCycles
+                        .map((c) => c.cycleNumber)
+                        .reduce((a, b) => a > b ? a : b) +
+                    1;
+            await _sessionDao.insertReadCycle(
+              ReadCyclesCompanion.insert(
+                id: _uuid.v4(),
+                bookId: widget.book.id,
+                cycleNumber: drift.Value(nextCycle),
+                startedAt: drift.Value(_sessionStartTime),
+                finishedAt: drift.Value(now),
+                createdAt: now,
+              ),
+            );
+          }
+        }
       } catch (_) {}
     }
   }
@@ -386,6 +593,10 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
     final useAndroidFonts = defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.linux;
     switch (_fontFamily) {
+      case 'Accessible':
+        family = 'AtkinsonHyperlegible';
+        fallback = const ['Roboto'];
+        break;
       case 'Monospace':
         family = useAndroidFonts ? 'monospace' : 'Courier';
         fallback = const ['monospace', 'Roboto'];
@@ -396,7 +607,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
         break;
       case 'Serif':
       default:
-        family = useAndroidFonts ? 'serif' : 'Georgia';
+        family = 'Literata';
         fallback = const ['serif', 'Roboto'];
         break;
     }
@@ -726,6 +937,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
   void _showTypographySettings() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: _themeMode.backgroundColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -734,7 +946,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
             return SafeArea(
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -779,10 +991,12 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                     ),
                     const SizedBox(height: 12),
 
-                    // Font Family Toggle
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: ['Serif', 'Sans', 'Monospace'].map((font) {
+                    // Font Family Toggle (including bundled OFL Literata & Atkinson Hyperlegible)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: ['Serif', 'Accessible', 'Sans', 'Monospace']
+                          .map((font) {
                         final isSelected = _fontFamily == font;
                         return ChoiceChip(
                           label: Text(font),
@@ -1005,7 +1219,28 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                       final quote = _selectedText?.trim() ?? '';
                       selectableRegionState.hideToolbar();
                       if (quote.isNotEmpty) {
-                        unawaited(_saveSelectedQuote(quote, chapterIdx + 1));
+                        unawaited(_saveSelectedQuote(
+                          quote,
+                          chapterIdx,
+                          highlightColor: EpubHighlightHelper.colorAmber,
+                        ));
+                      }
+                    },
+                  ),
+                );
+                items.insert(
+                  1,
+                  ContextMenuButtonItem(
+                    label: 'Highlight Mint',
+                    onPressed: () {
+                      final quote = _selectedText?.trim() ?? '';
+                      selectableRegionState.hideToolbar();
+                      if (quote.isNotEmpty) {
+                        unawaited(_saveSelectedQuote(
+                          quote,
+                          chapterIdx,
+                          highlightColor: EpubHighlightHelper.colorMint,
+                        ));
                       }
                     },
                   ),
@@ -1060,17 +1295,38 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                     );
                   }
 
-                  // Individual Paragraph
+                  // Individual Paragraph with optional persistent visual highlights
                   final paragraphIdx = index - 1;
                   final p = paragraphs[paragraphIdx];
+                  final chapterQuotes = _quotes
+                      .where((q) => q.pageNumber == chapterIdx + 1)
+                      .toList();
+                  final segments = EpubHighlightHelper.findSegments(
+                    paragraphText: p,
+                    chapterQuotes: chapterQuotes,
+                    paragraphIndex: paragraphIdx,
+                  );
+
                   return Padding(
                     key: _paragraphKey(chapterIdx, paragraphIdx),
                     padding: EdgeInsets.only(bottom: _fontSize * 0.75),
-                    child: Text(
-                      p,
-                      textAlign: TextAlign.justify,
-                      style: _getTextStyle(),
-                    ),
+                    child: segments.isEmpty
+                        ? Text(
+                            p,
+                            textAlign: TextAlign.justify,
+                            style: _getTextStyle(),
+                          )
+                        : Text.rich(
+                            EpubHighlightHelper.buildParagraphSpan(
+                              paragraphText: p,
+                              baseStyle: _getTextStyle(),
+                              segments: segments,
+                              isDark: _themeMode == EpubThemeMode.night,
+                              onTapHighlight: _showHighlightEditorSheet,
+                              createdRecognizers: _highlightRecognizers,
+                            ),
+                            textAlign: TextAlign.justify,
+                          ),
                   );
                 },
               ),

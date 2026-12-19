@@ -10,7 +10,9 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../backup/backup_deserializer.dart';
+import '../backup/backup_diff_preview.dart';
 import '../backup/backup_serializer.dart';
+import '../backup/models/backup_snapshot_dto.dart';
 import '../backup/restore_backup_service.dart';
 import '../local/database.dart';
 import 'backup_archive_service.dart';
@@ -413,14 +415,48 @@ class GoogleDriveBackupService {
     return _serializer.exportToFile(db, targetFile);
   }
 
+  /// Parses a local .rsbk snapshot file without mutating the database.
+  Future<BackupSnapshotDto> readLocalRsbkSnapshot(File sourceFile) {
+    return _deserializer.deserializeFile(sourceFile);
+  }
+
+  /// Computes a non-mutating diff preview for [snapshot] against [db].
+  Future<BackupDiffPreview> previewSnapshot(
+    AppDatabase db,
+    BackupSnapshotDto snapshot,
+  ) {
+    return _restoreService.computeDiffPreview(db, snapshot);
+  }
+
+  /// Applies [snapshot] to [db] using the selected [mode] and optional per-book [bookDecisions].
+  Future<RestoreResult> applySnapshot(
+    AppDatabase db,
+    BackupSnapshotDto snapshot, {
+    RestoreMode mode = RestoreMode.smartMerge,
+    Map<String, ConflictResolution>? bookDecisions,
+  }) {
+    return _restoreService.restoreSnapshot(
+      db,
+      snapshot,
+      mode: mode,
+      bookDecisions: bookDecisions,
+    );
+  }
+
   /// Imports and smart-merges a local .rsbk file idempotently into the database.
   Future<RestoreResult> importLocalRsbk({
     required AppDatabase db,
     required File sourceFile,
     RestoreMode mode = RestoreMode.smartMerge,
+    Map<String, ConflictResolution>? bookDecisions,
   }) async {
     final snapshot = await _deserializer.deserializeFile(sourceFile);
-    return _restoreService.restoreSnapshot(db, snapshot, mode: mode);
+    return _restoreService.restoreSnapshot(
+      db,
+      snapshot,
+      mode: mode,
+      bookDecisions: bookDecisions,
+    );
   }
 
   /// Creates and uploads a versioned .rsbk snapshot to Google Drive appDataFolder,
@@ -494,27 +530,25 @@ class GoogleDriveBackupService {
     }
   }
 
-  /// Downloads and smart-merges the most recent .rsbk snapshot from Google Drive.
-  Future<BackupOperationResult> downloadAndRestoreLatestRsbk({
-    required AppDatabase db,
-    RestoreMode mode = RestoreMode.smartMerge,
-  }) async {
+  /// Downloads and decodes the most recent .rsbk snapshot from Google Drive without restoring yet.
+  Future<({BackupSnapshotDto? snapshot, String message})>
+      downloadLatestRsbkSnapshot() async {
     try {
       var account = _googleSignIn.currentUser;
       account ??= await _googleSignIn.signInSilently();
       account ??= await _googleSignIn.signIn();
 
       if (account == null) {
-        return const BackupOperationResult(
-          success: false,
+        return (
+          snapshot: null,
           message: 'Google Sign-In required to restore backup.',
         );
       }
 
       final authClient = await _googleSignIn.authenticatedClient();
       if (authClient == null) {
-        return const BackupOperationResult(
-          success: false,
+        return (
+          snapshot: null,
           message: 'Failed to acquire authenticated Drive client.',
         );
       }
@@ -529,8 +563,8 @@ class GoogleDriveBackupService {
       );
 
       if (fileList.files == null || fileList.files!.isEmpty) {
-        return const BackupOperationResult(
-          success: false,
+        return (
+          snapshot: null,
           message: 'No .rsbk snapshots found in Google Drive AppData.',
         );
       }
@@ -549,8 +583,34 @@ class GoogleDriveBackupService {
       }
 
       final snapshot = await _deserializer.deserializeBytes(byteChunks);
-      final result =
-          await _restoreService.restoreSnapshot(db, snapshot, mode: mode);
+      return (snapshot: snapshot, message: 'Snapshot ready.');
+    } catch (e) {
+      return (snapshot: null, message: 'Restore failed: $e');
+    }
+  }
+
+  /// Downloads and smart-merges the most recent .rsbk snapshot from Google Drive.
+  Future<BackupOperationResult> downloadAndRestoreLatestRsbk({
+    required AppDatabase db,
+    RestoreMode mode = RestoreMode.smartMerge,
+    Map<String, ConflictResolution>? bookDecisions,
+  }) async {
+    try {
+      final downloaded = await downloadLatestRsbkSnapshot();
+      final snapshot = downloaded.snapshot;
+      if (snapshot == null) {
+        return BackupOperationResult(
+          success: false,
+          message: downloaded.message,
+        );
+      }
+
+      final result = await _restoreService.restoreSnapshot(
+        db,
+        snapshot,
+        mode: mode,
+        bookDecisions: bookDecisions,
+      );
 
       return BackupOperationResult(
         success: true,

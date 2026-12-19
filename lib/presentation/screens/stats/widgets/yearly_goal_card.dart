@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../../../../data/local/database.dart';
+import '../../../../data/local/mappers/entity_mappers.dart';
+import '../../../../domain/models/read_cycle_stats.dart';
 
 /// Card showing progress towards the annual reading goal with quick edit support.
 class YearlyGoalCard extends StatelessWidget {
   final List<Book> books;
+  final List<ReadCycle> readCycles;
   final int yearlyGoal;
   final VoidCallback? onEditGoal;
 
   const YearlyGoalCard({
     super.key,
     required this.books,
+    this.readCycles = const [],
     required this.yearlyGoal,
     this.onEditGoal,
   });
@@ -18,12 +22,22 @@ class YearlyGoalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final currentYear = DateTime.now().year;
-    final finishedThisYear = books.where((b) {
-      if (b.status != 'finished') return false;
-      final timestamp = b.finishedAt ?? b.updatedAt;
-      final year = DateTime.fromMillisecondsSinceEpoch(timestamp).year;
-      return year == currentYear;
-    }).length;
+    final startOfYearMs = DateTime(currentYear, 1, 1).millisecondsSinceEpoch;
+    final endOfYearMs = DateTime(currentYear + 1, 1, 1).millisecondsSinceEpoch;
+    final summary = ReadCycleStatsHelper.summarizePeriod(
+      books: books.map(
+        (b) => BookCompletionRecord(
+          id: b.id,
+          status: b.status,
+          finishedAt: b.finishedAt,
+          updatedAt: b.updatedAt,
+        ),
+      ),
+      cycles: readCycles.map((c) => c.toEntity()),
+      startMs: startOfYearMs,
+      endMs: endOfYearMs,
+    );
+    final finishedThisYear = summary.totalCompletions;
 
     final progress = (finishedThisYear / yearlyGoal).clamp(0.0, 1.0);
     final percent = (progress * 100).toInt();

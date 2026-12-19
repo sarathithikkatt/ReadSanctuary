@@ -7,23 +7,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../local/database.dart';
 import '../../presentation/widgets/home_widget/shelf_home_widget_view.dart';
+import 'diagnostic_log_service.dart';
 
 final shelfWidgetServiceProvider = Provider<ShelfWidgetService>((ref) {
   final shelfDao = ref.watch(shelfDaoProvider);
-  return ShelfWidgetService(shelfDao: shelfDao);
+  final logger = ref.watch(diagnosticLogServiceProvider);
+  return ShelfWidgetService(shelfDao: shelfDao, logger: logger);
 });
 
 /// Service responsible for keeping the Android / iOS Home Screen AppWidget
 /// synchronized with the user's active virtual bookshelf.
 class ShelfWidgetService {
   final ShelfDao shelfDao;
+  final DiagnosticLogService? _logger;
   static const String _prefSelectedShelfKey = 'widget_selected_shelf_id';
   static const String widgetImageKey = 'shelf_widget_image';
   static const String widgetTitleKey = 'shelf_widget_title';
   static const String androidWidgetName = 'ReadSanctuaryWidgetProvider';
   static const String iOSWidgetName = 'ReadSanctuaryWidget';
 
-  ShelfWidgetService({required this.shelfDao});
+  ShelfWidgetService({
+    required this.shelfDao,
+    DiagnosticLogService? logger,
+  }) : _logger = logger;
 
   /// Retrieves the ID of the shelf chosen for the home screen widget.
   Future<String?> getSelectedShelfId() async {
@@ -104,8 +110,14 @@ class ShelfWidgetService {
       );
 
       return true;
-    } catch (e) {
+    } catch (e, st) {
       debugPrint('ShelfWidgetService: Failed to update home widget: $e');
+      _logger?.warning(
+        'ShelfWidgetService',
+        'Failed updating home screen widget',
+        error: e,
+        stackTrace: st,
+      );
       return false;
     }
   }

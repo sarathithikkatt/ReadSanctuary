@@ -115,6 +115,12 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
   late final GeneratedColumn<String> pdfPath = GeneratedColumn<String>(
       'pdf_path', aliasedName, true,
       type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _audioPathMeta =
+      const VerificationMeta('audioPath');
+  @override
+  late final GeneratedColumn<String> audioPath = GeneratedColumn<String>(
+      'audio_path', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _lastReadPageMeta =
       const VerificationMeta('lastReadPage');
   @override
@@ -237,6 +243,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         backCoverPath,
         customSpinePath,
         pdfPath,
+        audioPath,
         lastReadPage,
         lastReadParagraphIndex,
         totalDurationMinutes,
@@ -357,6 +364,10 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     if (data.containsKey('pdf_path')) {
       context.handle(_pdfPathMeta,
           pdfPath.isAcceptableOrUnknown(data['pdf_path']!, _pdfPathMeta));
+    }
+    if (data.containsKey('audio_path')) {
+      context.handle(_audioPathMeta,
+          audioPath.isAcceptableOrUnknown(data['audio_path']!, _audioPathMeta));
     }
     if (data.containsKey('last_read_page')) {
       context.handle(
@@ -504,6 +515,8 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
           DriftSqlType.string, data['${effectivePrefix}custom_spine_path']),
       pdfPath: attachedDatabase.typeMapping
           .read(DriftSqlType.string, data['${effectivePrefix}pdf_path']),
+      audioPath: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}audio_path']),
       lastReadPage: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}last_read_page'])!,
       lastReadParagraphIndex: attachedDatabase.typeMapping.read(
@@ -568,6 +581,7 @@ class Book extends DataClass implements Insertable<Book> {
   final String? backCoverPath;
   final String? customSpinePath;
   final String? pdfPath;
+  final String? audioPath;
   final int lastReadPage;
   final int? lastReadParagraphIndex;
   final int? totalDurationMinutes;
@@ -604,6 +618,7 @@ class Book extends DataClass implements Insertable<Book> {
       this.backCoverPath,
       this.customSpinePath,
       this.pdfPath,
+      this.audioPath,
       required this.lastReadPage,
       this.lastReadParagraphIndex,
       this.totalDurationMinutes,
@@ -665,6 +680,9 @@ class Book extends DataClass implements Insertable<Book> {
     }
     if (!nullToAbsent || pdfPath != null) {
       map['pdf_path'] = Variable<String>(pdfPath);
+    }
+    if (!nullToAbsent || audioPath != null) {
+      map['audio_path'] = Variable<String>(audioPath);
     }
     map['last_read_page'] = Variable<int>(lastReadPage);
     if (!nullToAbsent || lastReadParagraphIndex != null) {
@@ -753,6 +771,9 @@ class Book extends DataClass implements Insertable<Book> {
       pdfPath: pdfPath == null && nullToAbsent
           ? const Value.absent()
           : Value(pdfPath),
+      audioPath: audioPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(audioPath),
       lastReadPage: Value(lastReadPage),
       lastReadParagraphIndex: lastReadParagraphIndex == null && nullToAbsent
           ? const Value.absent()
@@ -817,6 +838,7 @@ class Book extends DataClass implements Insertable<Book> {
       backCoverPath: serializer.fromJson<String?>(json['backCoverPath']),
       customSpinePath: serializer.fromJson<String?>(json['customSpinePath']),
       pdfPath: serializer.fromJson<String?>(json['pdfPath']),
+      audioPath: serializer.fromJson<String?>(json['audioPath']),
       lastReadPage: serializer.fromJson<int>(json['lastReadPage']),
       lastReadParagraphIndex:
           serializer.fromJson<int?>(json['lastReadParagraphIndex']),
@@ -861,6 +883,7 @@ class Book extends DataClass implements Insertable<Book> {
       'backCoverPath': serializer.toJson<String?>(backCoverPath),
       'customSpinePath': serializer.toJson<String?>(customSpinePath),
       'pdfPath': serializer.toJson<String?>(pdfPath),
+      'audioPath': serializer.toJson<String?>(audioPath),
       'lastReadPage': serializer.toJson<int>(lastReadPage),
       'lastReadParagraphIndex': serializer.toJson<int?>(lastReadParagraphIndex),
       'totalDurationMinutes': serializer.toJson<int?>(totalDurationMinutes),
@@ -901,6 +924,7 @@ class Book extends DataClass implements Insertable<Book> {
           Value<String?> backCoverPath = const Value.absent(),
           Value<String?> customSpinePath = const Value.absent(),
           Value<String?> pdfPath = const Value.absent(),
+          Value<String?> audioPath = const Value.absent(),
           int? lastReadPage,
           Value<int?> lastReadParagraphIndex = const Value.absent(),
           Value<int?> totalDurationMinutes = const Value.absent(),
@@ -940,6 +964,7 @@ class Book extends DataClass implements Insertable<Book> {
             ? customSpinePath.value
             : this.customSpinePath,
         pdfPath: pdfPath.present ? pdfPath.value : this.pdfPath,
+        audioPath: audioPath.present ? audioPath.value : this.audioPath,
         lastReadPage: lastReadPage ?? this.lastReadPage,
         lastReadParagraphIndex: lastReadParagraphIndex.present
             ? lastReadParagraphIndex.value
@@ -999,6 +1024,7 @@ class Book extends DataClass implements Insertable<Book> {
           ? data.customSpinePath.value
           : this.customSpinePath,
       pdfPath: data.pdfPath.present ? data.pdfPath.value : this.pdfPath,
+      audioPath: data.audioPath.present ? data.audioPath.value : this.audioPath,
       lastReadPage: data.lastReadPage.present
           ? data.lastReadPage.value
           : this.lastReadPage,
@@ -1062,6 +1088,7 @@ class Book extends DataClass implements Insertable<Book> {
           ..write('backCoverPath: $backCoverPath, ')
           ..write('customSpinePath: $customSpinePath, ')
           ..write('pdfPath: $pdfPath, ')
+          ..write('audioPath: $audioPath, ')
           ..write('lastReadPage: $lastReadPage, ')
           ..write('lastReadParagraphIndex: $lastReadParagraphIndex, ')
           ..write('totalDurationMinutes: $totalDurationMinutes, ')
@@ -1103,6 +1130,7 @@ class Book extends DataClass implements Insertable<Book> {
         backCoverPath,
         customSpinePath,
         pdfPath,
+        audioPath,
         lastReadPage,
         lastReadParagraphIndex,
         totalDurationMinutes,
@@ -1143,6 +1171,7 @@ class Book extends DataClass implements Insertable<Book> {
           other.backCoverPath == this.backCoverPath &&
           other.customSpinePath == this.customSpinePath &&
           other.pdfPath == this.pdfPath &&
+          other.audioPath == this.audioPath &&
           other.lastReadPage == this.lastReadPage &&
           other.lastReadParagraphIndex == this.lastReadParagraphIndex &&
           other.totalDurationMinutes == this.totalDurationMinutes &&
@@ -1181,6 +1210,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
   final Value<String?> backCoverPath;
   final Value<String?> customSpinePath;
   final Value<String?> pdfPath;
+  final Value<String?> audioPath;
   final Value<int> lastReadPage;
   final Value<int?> lastReadParagraphIndex;
   final Value<int?> totalDurationMinutes;
@@ -1218,6 +1248,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.backCoverPath = const Value.absent(),
     this.customSpinePath = const Value.absent(),
     this.pdfPath = const Value.absent(),
+    this.audioPath = const Value.absent(),
     this.lastReadPage = const Value.absent(),
     this.lastReadParagraphIndex = const Value.absent(),
     this.totalDurationMinutes = const Value.absent(),
@@ -1256,6 +1287,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.backCoverPath = const Value.absent(),
     this.customSpinePath = const Value.absent(),
     this.pdfPath = const Value.absent(),
+    this.audioPath = const Value.absent(),
     this.lastReadPage = const Value.absent(),
     this.lastReadParagraphIndex = const Value.absent(),
     this.totalDurationMinutes = const Value.absent(),
@@ -1301,6 +1333,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Expression<String>? backCoverPath,
     Expression<String>? customSpinePath,
     Expression<String>? pdfPath,
+    Expression<String>? audioPath,
     Expression<int>? lastReadPage,
     Expression<int>? lastReadParagraphIndex,
     Expression<int>? totalDurationMinutes,
@@ -1339,6 +1372,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       if (backCoverPath != null) 'back_cover_path': backCoverPath,
       if (customSpinePath != null) 'custom_spine_path': customSpinePath,
       if (pdfPath != null) 'pdf_path': pdfPath,
+      if (audioPath != null) 'audio_path': audioPath,
       if (lastReadPage != null) 'last_read_page': lastReadPage,
       if (lastReadParagraphIndex != null)
         'last_read_paragraph_index': lastReadParagraphIndex,
@@ -1382,6 +1416,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       Value<String?>? backCoverPath,
       Value<String?>? customSpinePath,
       Value<String?>? pdfPath,
+      Value<String?>? audioPath,
       Value<int>? lastReadPage,
       Value<int?>? lastReadParagraphIndex,
       Value<int?>? totalDurationMinutes,
@@ -1419,6 +1454,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       backCoverPath: backCoverPath ?? this.backCoverPath,
       customSpinePath: customSpinePath ?? this.customSpinePath,
       pdfPath: pdfPath ?? this.pdfPath,
+      audioPath: audioPath ?? this.audioPath,
       lastReadPage: lastReadPage ?? this.lastReadPage,
       lastReadParagraphIndex:
           lastReadParagraphIndex ?? this.lastReadParagraphIndex,
@@ -1498,6 +1534,9 @@ class BooksCompanion extends UpdateCompanion<Book> {
     }
     if (pdfPath.present) {
       map['pdf_path'] = Variable<String>(pdfPath.value);
+    }
+    if (audioPath.present) {
+      map['audio_path'] = Variable<String>(audioPath.value);
     }
     if (lastReadPage.present) {
       map['last_read_page'] = Variable<int>(lastReadPage.value);
@@ -1579,6 +1618,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
           ..write('backCoverPath: $backCoverPath, ')
           ..write('customSpinePath: $customSpinePath, ')
           ..write('pdfPath: $pdfPath, ')
+          ..write('audioPath: $audioPath, ')
           ..write('lastReadPage: $lastReadPage, ')
           ..write('lastReadParagraphIndex: $lastReadParagraphIndex, ')
           ..write('totalDurationMinutes: $totalDurationMinutes, ')
@@ -2821,6 +2861,24 @@ class $BookNotesTable extends BookNotes
   late final GeneratedColumn<int> pageNumber = GeneratedColumn<int>(
       'page_number', aliasedName, true,
       type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _paragraphIndexMeta =
+      const VerificationMeta('paragraphIndex');
+  @override
+  late final GeneratedColumn<int> paragraphIndex = GeneratedColumn<int>(
+      'paragraph_index', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _highlightColorMeta =
+      const VerificationMeta('highlightColor');
+  @override
+  late final GeneratedColumn<String> highlightColor = GeneratedColumn<String>(
+      'highlight_color', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _annotationMeta =
+      const VerificationMeta('annotation');
+  @override
+  late final GeneratedColumn<String> annotation = GeneratedColumn<String>(
+      'annotation', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
   static const VerificationMeta _createdAtMeta =
       const VerificationMeta('createdAt');
   @override
@@ -2828,8 +2886,17 @@ class $BookNotesTable extends BookNotes
       'created_at', aliasedName, false,
       type: DriftSqlType.int, requiredDuringInsert: true);
   @override
-  List<GeneratedColumn> get $columns =>
-      [id, bookId, noteType, content, pageNumber, createdAt];
+  List<GeneratedColumn> get $columns => [
+        id,
+        bookId,
+        noteType,
+        content,
+        pageNumber,
+        paragraphIndex,
+        highlightColor,
+        annotation,
+        createdAt
+      ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2869,6 +2936,24 @@ class $BookNotesTable extends BookNotes
           pageNumber.isAcceptableOrUnknown(
               data['page_number']!, _pageNumberMeta));
     }
+    if (data.containsKey('paragraph_index')) {
+      context.handle(
+          _paragraphIndexMeta,
+          paragraphIndex.isAcceptableOrUnknown(
+              data['paragraph_index']!, _paragraphIndexMeta));
+    }
+    if (data.containsKey('highlight_color')) {
+      context.handle(
+          _highlightColorMeta,
+          highlightColor.isAcceptableOrUnknown(
+              data['highlight_color']!, _highlightColorMeta));
+    }
+    if (data.containsKey('annotation')) {
+      context.handle(
+          _annotationMeta,
+          annotation.isAcceptableOrUnknown(
+              data['annotation']!, _annotationMeta));
+    }
     if (data.containsKey('created_at')) {
       context.handle(_createdAtMeta,
           createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
@@ -2894,6 +2979,12 @@ class $BookNotesTable extends BookNotes
           .read(DriftSqlType.string, data['${effectivePrefix}content'])!,
       pageNumber: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}page_number']),
+      paragraphIndex: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}paragraph_index']),
+      highlightColor: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}highlight_color']),
+      annotation: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}annotation']),
       createdAt: attachedDatabase.typeMapping
           .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
     );
@@ -2911,6 +3002,9 @@ class BookNote extends DataClass implements Insertable<BookNote> {
   final String noteType;
   final String content;
   final int? pageNumber;
+  final int? paragraphIndex;
+  final String? highlightColor;
+  final String? annotation;
   final int createdAt;
   const BookNote(
       {required this.id,
@@ -2918,6 +3012,9 @@ class BookNote extends DataClass implements Insertable<BookNote> {
       required this.noteType,
       required this.content,
       this.pageNumber,
+      this.paragraphIndex,
+      this.highlightColor,
+      this.annotation,
       required this.createdAt});
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2928,6 +3025,15 @@ class BookNote extends DataClass implements Insertable<BookNote> {
     map['content'] = Variable<String>(content);
     if (!nullToAbsent || pageNumber != null) {
       map['page_number'] = Variable<int>(pageNumber);
+    }
+    if (!nullToAbsent || paragraphIndex != null) {
+      map['paragraph_index'] = Variable<int>(paragraphIndex);
+    }
+    if (!nullToAbsent || highlightColor != null) {
+      map['highlight_color'] = Variable<String>(highlightColor);
+    }
+    if (!nullToAbsent || annotation != null) {
+      map['annotation'] = Variable<String>(annotation);
     }
     map['created_at'] = Variable<int>(createdAt);
     return map;
@@ -2942,6 +3048,15 @@ class BookNote extends DataClass implements Insertable<BookNote> {
       pageNumber: pageNumber == null && nullToAbsent
           ? const Value.absent()
           : Value(pageNumber),
+      paragraphIndex: paragraphIndex == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paragraphIndex),
+      highlightColor: highlightColor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(highlightColor),
+      annotation: annotation == null && nullToAbsent
+          ? const Value.absent()
+          : Value(annotation),
       createdAt: Value(createdAt),
     );
   }
@@ -2955,6 +3070,9 @@ class BookNote extends DataClass implements Insertable<BookNote> {
       noteType: serializer.fromJson<String>(json['noteType']),
       content: serializer.fromJson<String>(json['content']),
       pageNumber: serializer.fromJson<int?>(json['pageNumber']),
+      paragraphIndex: serializer.fromJson<int?>(json['paragraphIndex']),
+      highlightColor: serializer.fromJson<String?>(json['highlightColor']),
+      annotation: serializer.fromJson<String?>(json['annotation']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
     );
   }
@@ -2967,6 +3085,9 @@ class BookNote extends DataClass implements Insertable<BookNote> {
       'noteType': serializer.toJson<String>(noteType),
       'content': serializer.toJson<String>(content),
       'pageNumber': serializer.toJson<int?>(pageNumber),
+      'paragraphIndex': serializer.toJson<int?>(paragraphIndex),
+      'highlightColor': serializer.toJson<String?>(highlightColor),
+      'annotation': serializer.toJson<String?>(annotation),
       'createdAt': serializer.toJson<int>(createdAt),
     };
   }
@@ -2977,6 +3098,9 @@ class BookNote extends DataClass implements Insertable<BookNote> {
           String? noteType,
           String? content,
           Value<int?> pageNumber = const Value.absent(),
+          Value<int?> paragraphIndex = const Value.absent(),
+          Value<String?> highlightColor = const Value.absent(),
+          Value<String?> annotation = const Value.absent(),
           int? createdAt}) =>
       BookNote(
         id: id ?? this.id,
@@ -2984,6 +3108,11 @@ class BookNote extends DataClass implements Insertable<BookNote> {
         noteType: noteType ?? this.noteType,
         content: content ?? this.content,
         pageNumber: pageNumber.present ? pageNumber.value : this.pageNumber,
+        paragraphIndex:
+            paragraphIndex.present ? paragraphIndex.value : this.paragraphIndex,
+        highlightColor:
+            highlightColor.present ? highlightColor.value : this.highlightColor,
+        annotation: annotation.present ? annotation.value : this.annotation,
         createdAt: createdAt ?? this.createdAt,
       );
   BookNote copyWithCompanion(BookNotesCompanion data) {
@@ -2994,6 +3123,14 @@ class BookNote extends DataClass implements Insertable<BookNote> {
       content: data.content.present ? data.content.value : this.content,
       pageNumber:
           data.pageNumber.present ? data.pageNumber.value : this.pageNumber,
+      paragraphIndex: data.paragraphIndex.present
+          ? data.paragraphIndex.value
+          : this.paragraphIndex,
+      highlightColor: data.highlightColor.present
+          ? data.highlightColor.value
+          : this.highlightColor,
+      annotation:
+          data.annotation.present ? data.annotation.value : this.annotation,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
@@ -3006,14 +3143,17 @@ class BookNote extends DataClass implements Insertable<BookNote> {
           ..write('noteType: $noteType, ')
           ..write('content: $content, ')
           ..write('pageNumber: $pageNumber, ')
+          ..write('paragraphIndex: $paragraphIndex, ')
+          ..write('highlightColor: $highlightColor, ')
+          ..write('annotation: $annotation, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, bookId, noteType, content, pageNumber, createdAt);
+  int get hashCode => Object.hash(id, bookId, noteType, content, pageNumber,
+      paragraphIndex, highlightColor, annotation, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3023,6 +3163,9 @@ class BookNote extends DataClass implements Insertable<BookNote> {
           other.noteType == this.noteType &&
           other.content == this.content &&
           other.pageNumber == this.pageNumber &&
+          other.paragraphIndex == this.paragraphIndex &&
+          other.highlightColor == this.highlightColor &&
+          other.annotation == this.annotation &&
           other.createdAt == this.createdAt);
 }
 
@@ -3032,6 +3175,9 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
   final Value<String> noteType;
   final Value<String> content;
   final Value<int?> pageNumber;
+  final Value<int?> paragraphIndex;
+  final Value<String?> highlightColor;
+  final Value<String?> annotation;
   final Value<int> createdAt;
   final Value<int> rowid;
   const BookNotesCompanion({
@@ -3040,6 +3186,9 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
     this.noteType = const Value.absent(),
     this.content = const Value.absent(),
     this.pageNumber = const Value.absent(),
+    this.paragraphIndex = const Value.absent(),
+    this.highlightColor = const Value.absent(),
+    this.annotation = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -3049,6 +3198,9 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
     required String noteType,
     required String content,
     this.pageNumber = const Value.absent(),
+    this.paragraphIndex = const Value.absent(),
+    this.highlightColor = const Value.absent(),
+    this.annotation = const Value.absent(),
     required int createdAt,
     this.rowid = const Value.absent(),
   })  : id = Value(id),
@@ -3062,6 +3214,9 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
     Expression<String>? noteType,
     Expression<String>? content,
     Expression<int>? pageNumber,
+    Expression<int>? paragraphIndex,
+    Expression<String>? highlightColor,
+    Expression<String>? annotation,
     Expression<int>? createdAt,
     Expression<int>? rowid,
   }) {
@@ -3071,6 +3226,9 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
       if (noteType != null) 'note_type': noteType,
       if (content != null) 'content': content,
       if (pageNumber != null) 'page_number': pageNumber,
+      if (paragraphIndex != null) 'paragraph_index': paragraphIndex,
+      if (highlightColor != null) 'highlight_color': highlightColor,
+      if (annotation != null) 'annotation': annotation,
       if (createdAt != null) 'created_at': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -3082,6 +3240,9 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
       Value<String>? noteType,
       Value<String>? content,
       Value<int?>? pageNumber,
+      Value<int?>? paragraphIndex,
+      Value<String?>? highlightColor,
+      Value<String?>? annotation,
       Value<int>? createdAt,
       Value<int>? rowid}) {
     return BookNotesCompanion(
@@ -3090,6 +3251,9 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
       noteType: noteType ?? this.noteType,
       content: content ?? this.content,
       pageNumber: pageNumber ?? this.pageNumber,
+      paragraphIndex: paragraphIndex ?? this.paragraphIndex,
+      highlightColor: highlightColor ?? this.highlightColor,
+      annotation: annotation ?? this.annotation,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
@@ -3113,6 +3277,15 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
     if (pageNumber.present) {
       map['page_number'] = Variable<int>(pageNumber.value);
     }
+    if (paragraphIndex.present) {
+      map['paragraph_index'] = Variable<int>(paragraphIndex.value);
+    }
+    if (highlightColor.present) {
+      map['highlight_color'] = Variable<String>(highlightColor.value);
+    }
+    if (annotation.present) {
+      map['annotation'] = Variable<String>(annotation.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -3130,6 +3303,9 @@ class BookNotesCompanion extends UpdateCompanion<BookNote> {
           ..write('noteType: $noteType, ')
           ..write('content: $content, ')
           ..write('pageNumber: $pageNumber, ')
+          ..write('paragraphIndex: $paragraphIndex, ')
+          ..write('highlightColor: $highlightColor, ')
+          ..write('annotation: $annotation, ')
           ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -3334,6 +3510,1063 @@ class BookShelvesCompanion extends UpdateCompanion<BookShelf> {
   }
 }
 
+class $ReadCyclesTable extends ReadCycles
+    with TableInfo<$ReadCyclesTable, ReadCycle> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReadCyclesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _bookIdMeta = const VerificationMeta('bookId');
+  @override
+  late final GeneratedColumn<String> bookId = GeneratedColumn<String>(
+      'book_id', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: true,
+      defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES books (id) ON DELETE CASCADE'));
+  static const VerificationMeta _cycleNumberMeta =
+      const VerificationMeta('cycleNumber');
+  @override
+  late final GeneratedColumn<int> cycleNumber = GeneratedColumn<int>(
+      'cycle_number', aliasedName, false,
+      type: DriftSqlType.int,
+      requiredDuringInsert: false,
+      defaultValue: const Constant(1));
+  static const VerificationMeta _startedAtMeta =
+      const VerificationMeta('startedAt');
+  @override
+  late final GeneratedColumn<int> startedAt = GeneratedColumn<int>(
+      'started_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _finishedAtMeta =
+      const VerificationMeta('finishedAt');
+  @override
+  late final GeneratedColumn<int> finishedAt = GeneratedColumn<int>(
+      'finished_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  static const VerificationMeta _ratingMeta = const VerificationMeta('rating');
+  @override
+  late final GeneratedColumn<double> rating = GeneratedColumn<double>(
+      'rating', aliasedName, true,
+      type: DriftSqlType.double, requiredDuringInsert: false);
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  @override
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+      'notes', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        bookId,
+        cycleNumber,
+        startedAt,
+        finishedAt,
+        rating,
+        notes,
+        createdAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'read_cycles';
+  @override
+  VerificationContext validateIntegrity(Insertable<ReadCycle> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('book_id')) {
+      context.handle(_bookIdMeta,
+          bookId.isAcceptableOrUnknown(data['book_id']!, _bookIdMeta));
+    } else if (isInserting) {
+      context.missing(_bookIdMeta);
+    }
+    if (data.containsKey('cycle_number')) {
+      context.handle(
+          _cycleNumberMeta,
+          cycleNumber.isAcceptableOrUnknown(
+              data['cycle_number']!, _cycleNumberMeta));
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(_startedAtMeta,
+          startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta));
+    }
+    if (data.containsKey('finished_at')) {
+      context.handle(
+          _finishedAtMeta,
+          finishedAt.isAcceptableOrUnknown(
+              data['finished_at']!, _finishedAtMeta));
+    }
+    if (data.containsKey('rating')) {
+      context.handle(_ratingMeta,
+          rating.isAcceptableOrUnknown(data['rating']!, _ratingMeta));
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+          _notesMeta, notes.isAcceptableOrUnknown(data['notes']!, _notesMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReadCycle map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReadCycle(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      bookId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}book_id'])!,
+      cycleNumber: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}cycle_number'])!,
+      startedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}started_at']),
+      finishedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}finished_at']),
+      rating: attachedDatabase.typeMapping
+          .read(DriftSqlType.double, data['${effectivePrefix}rating']),
+      notes: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}notes']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $ReadCyclesTable createAlias(String alias) {
+    return $ReadCyclesTable(attachedDatabase, alias);
+  }
+}
+
+class ReadCycle extends DataClass implements Insertable<ReadCycle> {
+  final String id;
+  final String bookId;
+  final int cycleNumber;
+  final int? startedAt;
+  final int? finishedAt;
+  final double? rating;
+  final String? notes;
+  final int createdAt;
+  const ReadCycle(
+      {required this.id,
+      required this.bookId,
+      required this.cycleNumber,
+      this.startedAt,
+      this.finishedAt,
+      this.rating,
+      this.notes,
+      required this.createdAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['book_id'] = Variable<String>(bookId);
+    map['cycle_number'] = Variable<int>(cycleNumber);
+    if (!nullToAbsent || startedAt != null) {
+      map['started_at'] = Variable<int>(startedAt);
+    }
+    if (!nullToAbsent || finishedAt != null) {
+      map['finished_at'] = Variable<int>(finishedAt);
+    }
+    if (!nullToAbsent || rating != null) {
+      map['rating'] = Variable<double>(rating);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  ReadCyclesCompanion toCompanion(bool nullToAbsent) {
+    return ReadCyclesCompanion(
+      id: Value(id),
+      bookId: Value(bookId),
+      cycleNumber: Value(cycleNumber),
+      startedAt: startedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startedAt),
+      finishedAt: finishedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(finishedAt),
+      rating:
+          rating == null && nullToAbsent ? const Value.absent() : Value(rating),
+      notes:
+          notes == null && nullToAbsent ? const Value.absent() : Value(notes),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory ReadCycle.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReadCycle(
+      id: serializer.fromJson<String>(json['id']),
+      bookId: serializer.fromJson<String>(json['bookId']),
+      cycleNumber: serializer.fromJson<int>(json['cycleNumber']),
+      startedAt: serializer.fromJson<int?>(json['startedAt']),
+      finishedAt: serializer.fromJson<int?>(json['finishedAt']),
+      rating: serializer.fromJson<double?>(json['rating']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'bookId': serializer.toJson<String>(bookId),
+      'cycleNumber': serializer.toJson<int>(cycleNumber),
+      'startedAt': serializer.toJson<int?>(startedAt),
+      'finishedAt': serializer.toJson<int?>(finishedAt),
+      'rating': serializer.toJson<double?>(rating),
+      'notes': serializer.toJson<String?>(notes),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  ReadCycle copyWith(
+          {String? id,
+          String? bookId,
+          int? cycleNumber,
+          Value<int?> startedAt = const Value.absent(),
+          Value<int?> finishedAt = const Value.absent(),
+          Value<double?> rating = const Value.absent(),
+          Value<String?> notes = const Value.absent(),
+          int? createdAt}) =>
+      ReadCycle(
+        id: id ?? this.id,
+        bookId: bookId ?? this.bookId,
+        cycleNumber: cycleNumber ?? this.cycleNumber,
+        startedAt: startedAt.present ? startedAt.value : this.startedAt,
+        finishedAt: finishedAt.present ? finishedAt.value : this.finishedAt,
+        rating: rating.present ? rating.value : this.rating,
+        notes: notes.present ? notes.value : this.notes,
+        createdAt: createdAt ?? this.createdAt,
+      );
+  ReadCycle copyWithCompanion(ReadCyclesCompanion data) {
+    return ReadCycle(
+      id: data.id.present ? data.id.value : this.id,
+      bookId: data.bookId.present ? data.bookId.value : this.bookId,
+      cycleNumber:
+          data.cycleNumber.present ? data.cycleNumber.value : this.cycleNumber,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      finishedAt:
+          data.finishedAt.present ? data.finishedAt.value : this.finishedAt,
+      rating: data.rating.present ? data.rating.value : this.rating,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadCycle(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('cycleNumber: $cycleNumber, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('rating: $rating, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id, bookId, cycleNumber, startedAt, finishedAt, rating, notes, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReadCycle &&
+          other.id == this.id &&
+          other.bookId == this.bookId &&
+          other.cycleNumber == this.cycleNumber &&
+          other.startedAt == this.startedAt &&
+          other.finishedAt == this.finishedAt &&
+          other.rating == this.rating &&
+          other.notes == this.notes &&
+          other.createdAt == this.createdAt);
+}
+
+class ReadCyclesCompanion extends UpdateCompanion<ReadCycle> {
+  final Value<String> id;
+  final Value<String> bookId;
+  final Value<int> cycleNumber;
+  final Value<int?> startedAt;
+  final Value<int?> finishedAt;
+  final Value<double?> rating;
+  final Value<String?> notes;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const ReadCyclesCompanion({
+    this.id = const Value.absent(),
+    this.bookId = const Value.absent(),
+    this.cycleNumber = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.rating = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReadCyclesCompanion.insert({
+    required String id,
+    required String bookId,
+    this.cycleNumber = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.finishedAt = const Value.absent(),
+    this.rating = const Value.absent(),
+    this.notes = const Value.absent(),
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        bookId = Value(bookId),
+        createdAt = Value(createdAt);
+  static Insertable<ReadCycle> custom({
+    Expression<String>? id,
+    Expression<String>? bookId,
+    Expression<int>? cycleNumber,
+    Expression<int>? startedAt,
+    Expression<int>? finishedAt,
+    Expression<double>? rating,
+    Expression<String>? notes,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (bookId != null) 'book_id': bookId,
+      if (cycleNumber != null) 'cycle_number': cycleNumber,
+      if (startedAt != null) 'started_at': startedAt,
+      if (finishedAt != null) 'finished_at': finishedAt,
+      if (rating != null) 'rating': rating,
+      if (notes != null) 'notes': notes,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReadCyclesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? bookId,
+      Value<int>? cycleNumber,
+      Value<int?>? startedAt,
+      Value<int?>? finishedAt,
+      Value<double?>? rating,
+      Value<String?>? notes,
+      Value<int>? createdAt,
+      Value<int>? rowid}) {
+    return ReadCyclesCompanion(
+      id: id ?? this.id,
+      bookId: bookId ?? this.bookId,
+      cycleNumber: cycleNumber ?? this.cycleNumber,
+      startedAt: startedAt ?? this.startedAt,
+      finishedAt: finishedAt ?? this.finishedAt,
+      rating: rating ?? this.rating,
+      notes: notes ?? this.notes,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (bookId.present) {
+      map['book_id'] = Variable<String>(bookId.value);
+    }
+    if (cycleNumber.present) {
+      map['cycle_number'] = Variable<int>(cycleNumber.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<int>(startedAt.value);
+    }
+    if (finishedAt.present) {
+      map['finished_at'] = Variable<int>(finishedAt.value);
+    }
+    if (rating.present) {
+      map['rating'] = Variable<double>(rating.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadCyclesCompanion(')
+          ..write('id: $id, ')
+          ..write('bookId: $bookId, ')
+          ..write('cycleNumber: $cycleNumber, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('finishedAt: $finishedAt, ')
+          ..write('rating: $rating, ')
+          ..write('notes: $notes, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ReadingChallengesTable extends ReadingChallenges
+    with TableInfo<$ReadingChallengesTable, ReadingChallenge> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ReadingChallengesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+      'id', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+      'title', aliasedName, false,
+      type: DriftSqlType.string, requiredDuringInsert: true);
+  static const VerificationMeta _descriptionMeta =
+      const VerificationMeta('description');
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+      'description', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _metricTypeMeta =
+      const VerificationMeta('metricType');
+  @override
+  late final GeneratedColumn<String> metricType = GeneratedColumn<String>(
+      'metric_type', aliasedName, false,
+      type: DriftSqlType.string,
+      requiredDuringInsert: false,
+      defaultValue: const Constant('books'));
+  static const VerificationMeta _targetValueMeta =
+      const VerificationMeta('targetValue');
+  @override
+  late final GeneratedColumn<int> targetValue = GeneratedColumn<int>(
+      'target_value', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _startDateMsMeta =
+      const VerificationMeta('startDateMs');
+  @override
+  late final GeneratedColumn<int> startDateMs = GeneratedColumn<int>(
+      'start_date_ms', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _endDateMsMeta =
+      const VerificationMeta('endDateMs');
+  @override
+  late final GeneratedColumn<int> endDateMs = GeneratedColumn<int>(
+      'end_date_ms', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _filterFormatMeta =
+      const VerificationMeta('filterFormat');
+  @override
+  late final GeneratedColumn<String> filterFormat = GeneratedColumn<String>(
+      'filter_format', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _filterShelfIdMeta =
+      const VerificationMeta('filterShelfId');
+  @override
+  late final GeneratedColumn<String> filterShelfId = GeneratedColumn<String>(
+      'filter_shelf_id', aliasedName, true,
+      type: DriftSqlType.string, requiredDuringInsert: false);
+  static const VerificationMeta _createdAtMeta =
+      const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+      'created_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _updatedAtMeta =
+      const VerificationMeta('updatedAt');
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+      'updated_at', aliasedName, false,
+      type: DriftSqlType.int, requiredDuringInsert: true);
+  static const VerificationMeta _deletedAtMeta =
+      const VerificationMeta('deletedAt');
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+      'deleted_at', aliasedName, true,
+      type: DriftSqlType.int, requiredDuringInsert: false);
+  @override
+  List<GeneratedColumn> get $columns => [
+        id,
+        title,
+        description,
+        metricType,
+        targetValue,
+        startDateMs,
+        endDateMs,
+        filterFormat,
+        filterShelfId,
+        createdAt,
+        updatedAt,
+        deletedAt
+      ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'reading_challenges';
+  @override
+  VerificationContext validateIntegrity(Insertable<ReadingChallenge> instance,
+      {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+          _titleMeta, title.isAcceptableOrUnknown(data['title']!, _titleMeta));
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+          _descriptionMeta,
+          description.isAcceptableOrUnknown(
+              data['description']!, _descriptionMeta));
+    }
+    if (data.containsKey('metric_type')) {
+      context.handle(
+          _metricTypeMeta,
+          metricType.isAcceptableOrUnknown(
+              data['metric_type']!, _metricTypeMeta));
+    }
+    if (data.containsKey('target_value')) {
+      context.handle(
+          _targetValueMeta,
+          targetValue.isAcceptableOrUnknown(
+              data['target_value']!, _targetValueMeta));
+    } else if (isInserting) {
+      context.missing(_targetValueMeta);
+    }
+    if (data.containsKey('start_date_ms')) {
+      context.handle(
+          _startDateMsMeta,
+          startDateMs.isAcceptableOrUnknown(
+              data['start_date_ms']!, _startDateMsMeta));
+    } else if (isInserting) {
+      context.missing(_startDateMsMeta);
+    }
+    if (data.containsKey('end_date_ms')) {
+      context.handle(
+          _endDateMsMeta,
+          endDateMs.isAcceptableOrUnknown(
+              data['end_date_ms']!, _endDateMsMeta));
+    } else if (isInserting) {
+      context.missing(_endDateMsMeta);
+    }
+    if (data.containsKey('filter_format')) {
+      context.handle(
+          _filterFormatMeta,
+          filterFormat.isAcceptableOrUnknown(
+              data['filter_format']!, _filterFormatMeta));
+    }
+    if (data.containsKey('filter_shelf_id')) {
+      context.handle(
+          _filterShelfIdMeta,
+          filterShelfId.isAcceptableOrUnknown(
+              data['filter_shelf_id']!, _filterShelfIdMeta));
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta,
+          createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(_updatedAtMeta,
+          updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta));
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(_deletedAtMeta,
+          deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ReadingChallenge map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ReadingChallenge(
+      id: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      title: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}title'])!,
+      description: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}description']),
+      metricType: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}metric_type'])!,
+      targetValue: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}target_value'])!,
+      startDateMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}start_date_ms'])!,
+      endDateMs: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}end_date_ms'])!,
+      filterFormat: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}filter_format']),
+      filterShelfId: attachedDatabase.typeMapping
+          .read(DriftSqlType.string, data['${effectivePrefix}filter_shelf_id']),
+      createdAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}created_at'])!,
+      updatedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}updated_at'])!,
+      deletedAt: attachedDatabase.typeMapping
+          .read(DriftSqlType.int, data['${effectivePrefix}deleted_at']),
+    );
+  }
+
+  @override
+  $ReadingChallengesTable createAlias(String alias) {
+    return $ReadingChallengesTable(attachedDatabase, alias);
+  }
+}
+
+class ReadingChallenge extends DataClass
+    implements Insertable<ReadingChallenge> {
+  final String id;
+  final String title;
+  final String? description;
+
+  /// 'books', 'pages', or 'minutes'
+  final String metricType;
+  final int targetValue;
+  final int startDateMs;
+  final int endDateMs;
+  final String? filterFormat;
+  final String? filterShelfId;
+  final int createdAt;
+  final int updatedAt;
+  final int? deletedAt;
+  const ReadingChallenge(
+      {required this.id,
+      required this.title,
+      this.description,
+      required this.metricType,
+      required this.targetValue,
+      required this.startDateMs,
+      required this.endDateMs,
+      this.filterFormat,
+      this.filterShelfId,
+      required this.createdAt,
+      required this.updatedAt,
+      this.deletedAt});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
+    map['metric_type'] = Variable<String>(metricType);
+    map['target_value'] = Variable<int>(targetValue);
+    map['start_date_ms'] = Variable<int>(startDateMs);
+    map['end_date_ms'] = Variable<int>(endDateMs);
+    if (!nullToAbsent || filterFormat != null) {
+      map['filter_format'] = Variable<String>(filterFormat);
+    }
+    if (!nullToAbsent || filterShelfId != null) {
+      map['filter_shelf_id'] = Variable<String>(filterShelfId);
+    }
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
+    return map;
+  }
+
+  ReadingChallengesCompanion toCompanion(bool nullToAbsent) {
+    return ReadingChallengesCompanion(
+      id: Value(id),
+      title: Value(title),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
+      metricType: Value(metricType),
+      targetValue: Value(targetValue),
+      startDateMs: Value(startDateMs),
+      endDateMs: Value(endDateMs),
+      filterFormat: filterFormat == null && nullToAbsent
+          ? const Value.absent()
+          : Value(filterFormat),
+      filterShelfId: filterShelfId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(filterShelfId),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory ReadingChallenge.fromJson(Map<String, dynamic> json,
+      {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ReadingChallenge(
+      id: serializer.fromJson<String>(json['id']),
+      title: serializer.fromJson<String>(json['title']),
+      description: serializer.fromJson<String?>(json['description']),
+      metricType: serializer.fromJson<String>(json['metricType']),
+      targetValue: serializer.fromJson<int>(json['targetValue']),
+      startDateMs: serializer.fromJson<int>(json['startDateMs']),
+      endDateMs: serializer.fromJson<int>(json['endDateMs']),
+      filterFormat: serializer.fromJson<String?>(json['filterFormat']),
+      filterShelfId: serializer.fromJson<String?>(json['filterShelfId']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'title': serializer.toJson<String>(title),
+      'description': serializer.toJson<String?>(description),
+      'metricType': serializer.toJson<String>(metricType),
+      'targetValue': serializer.toJson<int>(targetValue),
+      'startDateMs': serializer.toJson<int>(startDateMs),
+      'endDateMs': serializer.toJson<int>(endDateMs),
+      'filterFormat': serializer.toJson<String?>(filterFormat),
+      'filterShelfId': serializer.toJson<String?>(filterShelfId),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
+    };
+  }
+
+  ReadingChallenge copyWith(
+          {String? id,
+          String? title,
+          Value<String?> description = const Value.absent(),
+          String? metricType,
+          int? targetValue,
+          int? startDateMs,
+          int? endDateMs,
+          Value<String?> filterFormat = const Value.absent(),
+          Value<String?> filterShelfId = const Value.absent(),
+          int? createdAt,
+          int? updatedAt,
+          Value<int?> deletedAt = const Value.absent()}) =>
+      ReadingChallenge(
+        id: id ?? this.id,
+        title: title ?? this.title,
+        description: description.present ? description.value : this.description,
+        metricType: metricType ?? this.metricType,
+        targetValue: targetValue ?? this.targetValue,
+        startDateMs: startDateMs ?? this.startDateMs,
+        endDateMs: endDateMs ?? this.endDateMs,
+        filterFormat:
+            filterFormat.present ? filterFormat.value : this.filterFormat,
+        filterShelfId:
+            filterShelfId.present ? filterShelfId.value : this.filterShelfId,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+      );
+  ReadingChallenge copyWithCompanion(ReadingChallengesCompanion data) {
+    return ReadingChallenge(
+      id: data.id.present ? data.id.value : this.id,
+      title: data.title.present ? data.title.value : this.title,
+      description:
+          data.description.present ? data.description.value : this.description,
+      metricType:
+          data.metricType.present ? data.metricType.value : this.metricType,
+      targetValue:
+          data.targetValue.present ? data.targetValue.value : this.targetValue,
+      startDateMs:
+          data.startDateMs.present ? data.startDateMs.value : this.startDateMs,
+      endDateMs: data.endDateMs.present ? data.endDateMs.value : this.endDateMs,
+      filterFormat: data.filterFormat.present
+          ? data.filterFormat.value
+          : this.filterFormat,
+      filterShelfId: data.filterShelfId.present
+          ? data.filterShelfId.value
+          : this.filterShelfId,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingChallenge(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('metricType: $metricType, ')
+          ..write('targetValue: $targetValue, ')
+          ..write('startDateMs: $startDateMs, ')
+          ..write('endDateMs: $endDateMs, ')
+          ..write('filterFormat: $filterFormat, ')
+          ..write('filterShelfId: $filterShelfId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+      id,
+      title,
+      description,
+      metricType,
+      targetValue,
+      startDateMs,
+      endDateMs,
+      filterFormat,
+      filterShelfId,
+      createdAt,
+      updatedAt,
+      deletedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ReadingChallenge &&
+          other.id == this.id &&
+          other.title == this.title &&
+          other.description == this.description &&
+          other.metricType == this.metricType &&
+          other.targetValue == this.targetValue &&
+          other.startDateMs == this.startDateMs &&
+          other.endDateMs == this.endDateMs &&
+          other.filterFormat == this.filterFormat &&
+          other.filterShelfId == this.filterShelfId &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class ReadingChallengesCompanion extends UpdateCompanion<ReadingChallenge> {
+  final Value<String> id;
+  final Value<String> title;
+  final Value<String?> description;
+  final Value<String> metricType;
+  final Value<int> targetValue;
+  final Value<int> startDateMs;
+  final Value<int> endDateMs;
+  final Value<String?> filterFormat;
+  final Value<String?> filterShelfId;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int?> deletedAt;
+  final Value<int> rowid;
+  const ReadingChallengesCompanion({
+    this.id = const Value.absent(),
+    this.title = const Value.absent(),
+    this.description = const Value.absent(),
+    this.metricType = const Value.absent(),
+    this.targetValue = const Value.absent(),
+    this.startDateMs = const Value.absent(),
+    this.endDateMs = const Value.absent(),
+    this.filterFormat = const Value.absent(),
+    this.filterShelfId = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ReadingChallengesCompanion.insert({
+    required String id,
+    required String title,
+    this.description = const Value.absent(),
+    this.metricType = const Value.absent(),
+    required int targetValue,
+    required int startDateMs,
+    required int endDateMs,
+    this.filterFormat = const Value.absent(),
+    this.filterShelfId = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  })  : id = Value(id),
+        title = Value(title),
+        targetValue = Value(targetValue),
+        startDateMs = Value(startDateMs),
+        endDateMs = Value(endDateMs),
+        createdAt = Value(createdAt),
+        updatedAt = Value(updatedAt);
+  static Insertable<ReadingChallenge> custom({
+    Expression<String>? id,
+    Expression<String>? title,
+    Expression<String>? description,
+    Expression<String>? metricType,
+    Expression<int>? targetValue,
+    Expression<int>? startDateMs,
+    Expression<int>? endDateMs,
+    Expression<String>? filterFormat,
+    Expression<String>? filterShelfId,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (title != null) 'title': title,
+      if (description != null) 'description': description,
+      if (metricType != null) 'metric_type': metricType,
+      if (targetValue != null) 'target_value': targetValue,
+      if (startDateMs != null) 'start_date_ms': startDateMs,
+      if (endDateMs != null) 'end_date_ms': endDateMs,
+      if (filterFormat != null) 'filter_format': filterFormat,
+      if (filterShelfId != null) 'filter_shelf_id': filterShelfId,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ReadingChallengesCompanion copyWith(
+      {Value<String>? id,
+      Value<String>? title,
+      Value<String?>? description,
+      Value<String>? metricType,
+      Value<int>? targetValue,
+      Value<int>? startDateMs,
+      Value<int>? endDateMs,
+      Value<String?>? filterFormat,
+      Value<String?>? filterShelfId,
+      Value<int>? createdAt,
+      Value<int>? updatedAt,
+      Value<int?>? deletedAt,
+      Value<int>? rowid}) {
+    return ReadingChallengesCompanion(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      metricType: metricType ?? this.metricType,
+      targetValue: targetValue ?? this.targetValue,
+      startDateMs: startDateMs ?? this.startDateMs,
+      endDateMs: endDateMs ?? this.endDateMs,
+      filterFormat: filterFormat ?? this.filterFormat,
+      filterShelfId: filterShelfId ?? this.filterShelfId,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (metricType.present) {
+      map['metric_type'] = Variable<String>(metricType.value);
+    }
+    if (targetValue.present) {
+      map['target_value'] = Variable<int>(targetValue.value);
+    }
+    if (startDateMs.present) {
+      map['start_date_ms'] = Variable<int>(startDateMs.value);
+    }
+    if (endDateMs.present) {
+      map['end_date_ms'] = Variable<int>(endDateMs.value);
+    }
+    if (filterFormat.present) {
+      map['filter_format'] = Variable<String>(filterFormat.value);
+    }
+    if (filterShelfId.present) {
+      map['filter_shelf_id'] = Variable<String>(filterShelfId.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ReadingChallengesCompanion(')
+          ..write('id: $id, ')
+          ..write('title: $title, ')
+          ..write('description: $description, ')
+          ..write('metricType: $metricType, ')
+          ..write('targetValue: $targetValue, ')
+          ..write('startDateMs: $startDateMs, ')
+          ..write('endDateMs: $endDateMs, ')
+          ..write('filterFormat: $filterFormat, ')
+          ..write('filterShelfId: $filterShelfId, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -3344,6 +4577,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $ReadingSessionsTable(this);
   late final $BookNotesTable bookNotes = $BookNotesTable(this);
   late final $BookShelvesTable bookShelves = $BookShelvesTable(this);
+  late final $ReadCyclesTable readCycles = $ReadCyclesTable(this);
+  late final $ReadingChallengesTable readingChallenges =
+      $ReadingChallengesTable(this);
   late final Index booksIsbn13Idx = Index(
       'books_isbn13_idx', 'CREATE INDEX books_isbn13_idx ON books (isbn13)');
   late final Index booksStatusIdx = Index(
@@ -3364,6 +4600,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       'CREATE INDEX book_notes_book_idx ON book_notes (book_id)');
   late final Index bookShelvesShelfIdx = Index('book_shelves_shelf_idx',
       'CREATE INDEX book_shelves_shelf_idx ON book_shelves (shelf_id)');
+  late final Index readCyclesBookIdx = Index('read_cycles_book_idx',
+      'CREATE INDEX read_cycles_book_idx ON read_cycles (book_id)');
+  late final Index readCyclesFinishedIdx = Index('read_cycles_finished_idx',
+      'CREATE INDEX read_cycles_finished_idx ON read_cycles (finished_at)');
+  late final Index readingChallengesDatesIdx = Index(
+      'reading_challenges_dates_idx',
+      'CREATE INDEX reading_challenges_dates_idx ON reading_challenges (start_date_ms, end_date_ms)');
   late final BookDao bookDao = BookDao(this as AppDatabase);
   late final ShelfDao shelfDao = ShelfDao(this as AppDatabase);
   late final SessionDao sessionDao = SessionDao(this as AppDatabase);
@@ -3378,6 +4621,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         readingSessions,
         bookNotes,
         bookShelves,
+        readCycles,
+        readingChallenges,
         booksIsbn13Idx,
         booksStatusIdx,
         booksLastReadAtIdx,
@@ -3387,7 +4632,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         readingSessionsBookIdx,
         readingSessionsTimeIdx,
         bookNotesBookIdx,
-        bookShelvesShelfIdx
+        bookShelvesShelfIdx,
+        readCyclesBookIdx,
+        readCyclesFinishedIdx,
+        readingChallengesDatesIdx
       ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules(
@@ -3434,6 +4682,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
               TableUpdate('book_shelves', kind: UpdateKind.delete),
             ],
           ),
+          WritePropagation(
+            on: TableUpdateQuery.onTableName('books',
+                limitUpdateKind: UpdateKind.delete),
+            result: [
+              TableUpdate('read_cycles', kind: UpdateKind.delete),
+            ],
+          ),
         ],
       );
 }
@@ -3457,6 +4712,7 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   Value<String?> backCoverPath,
   Value<String?> customSpinePath,
   Value<String?> pdfPath,
+  Value<String?> audioPath,
   Value<int> lastReadPage,
   Value<int?> lastReadParagraphIndex,
   Value<int?> totalDurationMinutes,
@@ -3495,6 +4751,7 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<String?> backCoverPath,
   Value<String?> customSpinePath,
   Value<String?> pdfPath,
+  Value<String?> audioPath,
   Value<int> lastReadPage,
   Value<int?> lastReadParagraphIndex,
   Value<int?> totalDurationMinutes,
@@ -3577,6 +4834,20 @@ final class $$BooksTableReferences
     return ProcessedTableManager(
         manager.$state.copyWith(prefetchedData: cache));
   }
+
+  static MultiTypedResultKey<$ReadCyclesTable, List<ReadCycle>>
+      _readCyclesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+          db.readCycles,
+          aliasName: $_aliasNameGenerator(db.books.id, db.readCycles.bookId));
+
+  $$ReadCyclesTableProcessedTableManager get readCyclesRefs {
+    final manager = $$ReadCyclesTableTableManager($_db, $_db.readCycles)
+        .filter((f) => f.bookId.id($_item.id));
+
+    final cache = $_typedResult.readTableOrNull(_readCyclesRefsTable($_db));
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: cache));
+  }
 }
 
 class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
@@ -3641,6 +4912,9 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
 
   ColumnFilters<String> get pdfPath => $composableBuilder(
       column: $table.pdfPath, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get audioPath => $composableBuilder(
+      column: $table.audioPath, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get lastReadPage => $composableBuilder(
       column: $table.lastReadPage, builder: (column) => ColumnFilters(column));
@@ -3781,6 +5055,27 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
             ));
     return f(composer);
   }
+
+  Expression<bool> readCyclesRefs(
+      Expression<bool> Function($$ReadCyclesTableFilterComposer f) f) {
+    final $$ReadCyclesTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.readCycles,
+        getReferencedColumn: (t) => t.bookId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ReadCyclesTableFilterComposer(
+              $db: $db,
+              $table: $db.readCycles,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$BooksTableOrderingComposer
@@ -3847,6 +5142,9 @@ class $$BooksTableOrderingComposer
 
   ColumnOrderings<String> get pdfPath => $composableBuilder(
       column: $table.pdfPath, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get audioPath => $composableBuilder(
+      column: $table.audioPath, builder: (column) => ColumnOrderings(column));
 
   ColumnOrderings<int> get lastReadPage => $composableBuilder(
       column: $table.lastReadPage,
@@ -3972,6 +5270,9 @@ class $$BooksTableAnnotationComposer
 
   GeneratedColumn<String> get pdfPath =>
       $composableBuilder(column: $table.pdfPath, builder: (column) => column);
+
+  GeneratedColumn<String> get audioPath =>
+      $composableBuilder(column: $table.audioPath, builder: (column) => column);
 
   GeneratedColumn<int> get lastReadPage => $composableBuilder(
       column: $table.lastReadPage, builder: (column) => column);
@@ -4107,6 +5408,27 @@ class $$BooksTableAnnotationComposer
             ));
     return f(composer);
   }
+
+  Expression<T> readCyclesRefs<T extends Object>(
+      Expression<T> Function($$ReadCyclesTableAnnotationComposer a) f) {
+    final $$ReadCyclesTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.id,
+        referencedTable: $db.readCycles,
+        getReferencedColumn: (t) => t.bookId,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$ReadCyclesTableAnnotationComposer(
+              $db: $db,
+              $table: $db.readCycles,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return f(composer);
+  }
 }
 
 class $$BooksTableTableManager extends RootTableManager<
@@ -4124,7 +5446,8 @@ class $$BooksTableTableManager extends RootTableManager<
         {bool shelfItemsRefs,
         bool readingSessionsRefs,
         bool bookNotesRefs,
-        bool bookShelvesRefs})> {
+        bool bookShelvesRefs,
+        bool readCyclesRefs})> {
   $$BooksTableTableManager(_$AppDatabase db, $BooksTable table)
       : super(TableManagerState(
           db: db,
@@ -4154,6 +5477,7 @@ class $$BooksTableTableManager extends RootTableManager<
             Value<String?> backCoverPath = const Value.absent(),
             Value<String?> customSpinePath = const Value.absent(),
             Value<String?> pdfPath = const Value.absent(),
+            Value<String?> audioPath = const Value.absent(),
             Value<int> lastReadPage = const Value.absent(),
             Value<int?> lastReadParagraphIndex = const Value.absent(),
             Value<int?> totalDurationMinutes = const Value.absent(),
@@ -4192,6 +5516,7 @@ class $$BooksTableTableManager extends RootTableManager<
             backCoverPath: backCoverPath,
             customSpinePath: customSpinePath,
             pdfPath: pdfPath,
+            audioPath: audioPath,
             lastReadPage: lastReadPage,
             lastReadParagraphIndex: lastReadParagraphIndex,
             totalDurationMinutes: totalDurationMinutes,
@@ -4230,6 +5555,7 @@ class $$BooksTableTableManager extends RootTableManager<
             Value<String?> backCoverPath = const Value.absent(),
             Value<String?> customSpinePath = const Value.absent(),
             Value<String?> pdfPath = const Value.absent(),
+            Value<String?> audioPath = const Value.absent(),
             Value<int> lastReadPage = const Value.absent(),
             Value<int?> lastReadParagraphIndex = const Value.absent(),
             Value<int?> totalDurationMinutes = const Value.absent(),
@@ -4268,6 +5594,7 @@ class $$BooksTableTableManager extends RootTableManager<
             backCoverPath: backCoverPath,
             customSpinePath: customSpinePath,
             pdfPath: pdfPath,
+            audioPath: audioPath,
             lastReadPage: lastReadPage,
             lastReadParagraphIndex: lastReadParagraphIndex,
             totalDurationMinutes: totalDurationMinutes,
@@ -4295,14 +5622,16 @@ class $$BooksTableTableManager extends RootTableManager<
               {shelfItemsRefs = false,
               readingSessionsRefs = false,
               bookNotesRefs = false,
-              bookShelvesRefs = false}) {
+              bookShelvesRefs = false,
+              readCyclesRefs = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [
                 if (shelfItemsRefs) db.shelfItems,
                 if (readingSessionsRefs) db.readingSessions,
                 if (bookNotesRefs) db.bookNotes,
-                if (bookShelvesRefs) db.bookShelves
+                if (bookShelvesRefs) db.bookShelves,
+                if (readCyclesRefs) db.readCycles
               ],
               addJoins: null,
               getPrefetchedDataCallback: (items) async {
@@ -4353,6 +5682,18 @@ class $$BooksTableTableManager extends RootTableManager<
                         referencedItemsForCurrentItem: (item,
                                 referencedItems) =>
                             referencedItems.where((e) => e.bookId == item.id),
+                        typedResults: items),
+                  if (readCyclesRefs)
+                    await $_getPrefetchedData(
+                        currentTable: table,
+                        referencedTable:
+                            $$BooksTableReferences._readCyclesRefsTable(db),
+                        managerFromTypedResult: (p0) =>
+                            $$BooksTableReferences(db, table, p0)
+                                .readCyclesRefs,
+                        referencedItemsForCurrentItem: (item,
+                                referencedItems) =>
+                            referencedItems.where((e) => e.bookId == item.id),
                         typedResults: items)
                 ];
               },
@@ -4376,7 +5717,8 @@ typedef $$BooksTableProcessedTableManager = ProcessedTableManager<
         {bool shelfItemsRefs,
         bool readingSessionsRefs,
         bool bookNotesRefs,
-        bool bookShelvesRefs})>;
+        bool bookShelvesRefs,
+        bool readCyclesRefs})>;
 typedef $$ShelvesTableCreateCompanionBuilder = ShelvesCompanion Function({
   required String id,
   required String name,
@@ -5417,6 +6759,9 @@ typedef $$BookNotesTableCreateCompanionBuilder = BookNotesCompanion Function({
   required String noteType,
   required String content,
   Value<int?> pageNumber,
+  Value<int?> paragraphIndex,
+  Value<String?> highlightColor,
+  Value<String?> annotation,
   required int createdAt,
   Value<int> rowid,
 });
@@ -5426,6 +6771,9 @@ typedef $$BookNotesTableUpdateCompanionBuilder = BookNotesCompanion Function({
   Value<String> noteType,
   Value<String> content,
   Value<int?> pageNumber,
+  Value<int?> paragraphIndex,
+  Value<String?> highlightColor,
+  Value<String?> annotation,
   Value<int> createdAt,
   Value<int> rowid,
 });
@@ -5467,6 +6815,17 @@ class $$BookNotesTableFilterComposer
 
   ColumnFilters<int> get pageNumber => $composableBuilder(
       column: $table.pageNumber, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get paragraphIndex => $composableBuilder(
+      column: $table.paragraphIndex,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get highlightColor => $composableBuilder(
+      column: $table.highlightColor,
+      builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get annotation => $composableBuilder(
+      column: $table.annotation, builder: (column) => ColumnFilters(column));
 
   ColumnFilters<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnFilters(column));
@@ -5513,6 +6872,17 @@ class $$BookNotesTableOrderingComposer
   ColumnOrderings<int> get pageNumber => $composableBuilder(
       column: $table.pageNumber, builder: (column) => ColumnOrderings(column));
 
+  ColumnOrderings<int> get paragraphIndex => $composableBuilder(
+      column: $table.paragraphIndex,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get highlightColor => $composableBuilder(
+      column: $table.highlightColor,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get annotation => $composableBuilder(
+      column: $table.annotation, builder: (column) => ColumnOrderings(column));
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
       column: $table.createdAt, builder: (column) => ColumnOrderings(column));
 
@@ -5557,6 +6927,15 @@ class $$BookNotesTableAnnotationComposer
 
   GeneratedColumn<int> get pageNumber => $composableBuilder(
       column: $table.pageNumber, builder: (column) => column);
+
+  GeneratedColumn<int> get paragraphIndex => $composableBuilder(
+      column: $table.paragraphIndex, builder: (column) => column);
+
+  GeneratedColumn<String> get highlightColor => $composableBuilder(
+      column: $table.highlightColor, builder: (column) => column);
+
+  GeneratedColumn<String> get annotation => $composableBuilder(
+      column: $table.annotation, builder: (column) => column);
 
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
@@ -5610,6 +6989,9 @@ class $$BookNotesTableTableManager extends RootTableManager<
             Value<String> noteType = const Value.absent(),
             Value<String> content = const Value.absent(),
             Value<int?> pageNumber = const Value.absent(),
+            Value<int?> paragraphIndex = const Value.absent(),
+            Value<String?> highlightColor = const Value.absent(),
+            Value<String?> annotation = const Value.absent(),
             Value<int> createdAt = const Value.absent(),
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -5619,6 +7001,9 @@ class $$BookNotesTableTableManager extends RootTableManager<
             noteType: noteType,
             content: content,
             pageNumber: pageNumber,
+            paragraphIndex: paragraphIndex,
+            highlightColor: highlightColor,
+            annotation: annotation,
             createdAt: createdAt,
             rowid: rowid,
           ),
@@ -5628,6 +7013,9 @@ class $$BookNotesTableTableManager extends RootTableManager<
             required String noteType,
             required String content,
             Value<int?> pageNumber = const Value.absent(),
+            Value<int?> paragraphIndex = const Value.absent(),
+            Value<String?> highlightColor = const Value.absent(),
+            Value<String?> annotation = const Value.absent(),
             required int createdAt,
             Value<int> rowid = const Value.absent(),
           }) =>
@@ -5637,6 +7025,9 @@ class $$BookNotesTableTableManager extends RootTableManager<
             noteType: noteType,
             content: content,
             pageNumber: pageNumber,
+            paragraphIndex: paragraphIndex,
+            highlightColor: highlightColor,
+            annotation: annotation,
             createdAt: createdAt,
             rowid: rowid,
           ),
@@ -5996,6 +7387,603 @@ typedef $$BookShelvesTableProcessedTableManager = ProcessedTableManager<
     (BookShelf, $$BookShelvesTableReferences),
     BookShelf,
     PrefetchHooks Function({bool bookId, bool shelfId})>;
+typedef $$ReadCyclesTableCreateCompanionBuilder = ReadCyclesCompanion Function({
+  required String id,
+  required String bookId,
+  Value<int> cycleNumber,
+  Value<int?> startedAt,
+  Value<int?> finishedAt,
+  Value<double?> rating,
+  Value<String?> notes,
+  required int createdAt,
+  Value<int> rowid,
+});
+typedef $$ReadCyclesTableUpdateCompanionBuilder = ReadCyclesCompanion Function({
+  Value<String> id,
+  Value<String> bookId,
+  Value<int> cycleNumber,
+  Value<int?> startedAt,
+  Value<int?> finishedAt,
+  Value<double?> rating,
+  Value<String?> notes,
+  Value<int> createdAt,
+  Value<int> rowid,
+});
+
+final class $$ReadCyclesTableReferences
+    extends BaseReferences<_$AppDatabase, $ReadCyclesTable, ReadCycle> {
+  $$ReadCyclesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $BooksTable _bookIdTable(_$AppDatabase db) => db.books
+      .createAlias($_aliasNameGenerator(db.readCycles.bookId, db.books.id));
+
+  $$BooksTableProcessedTableManager get bookId {
+    final manager = $$BooksTableTableManager($_db, $_db.books)
+        .filter((f) => f.id($_item.bookId));
+    final item = $_typedResult.readTableOrNull(_bookIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+        manager.$state.copyWith(prefetchedData: [item]));
+  }
+}
+
+class $$ReadCyclesTableFilterComposer
+    extends Composer<_$AppDatabase, $ReadCyclesTable> {
+  $$ReadCyclesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get cycleNumber => $composableBuilder(
+      column: $table.cycleNumber, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get startedAt => $composableBuilder(
+      column: $table.startedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<double> get rating => $composableBuilder(
+      column: $table.rating, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  $$BooksTableFilterComposer get bookId {
+    final $$BooksTableFilterComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.bookId,
+        referencedTable: $db.books,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$BooksTableFilterComposer(
+              $db: $db,
+              $table: $db.books,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$ReadCyclesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReadCyclesTable> {
+  $$ReadCyclesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get cycleNumber => $composableBuilder(
+      column: $table.cycleNumber, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get startedAt => $composableBuilder(
+      column: $table.startedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<double> get rating => $composableBuilder(
+      column: $table.rating, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+      column: $table.notes, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  $$BooksTableOrderingComposer get bookId {
+    final $$BooksTableOrderingComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.bookId,
+        referencedTable: $db.books,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$BooksTableOrderingComposer(
+              $db: $db,
+              $table: $db.books,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$ReadCyclesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReadCyclesTable> {
+  $$ReadCyclesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get cycleNumber => $composableBuilder(
+      column: $table.cycleNumber, builder: (column) => column);
+
+  GeneratedColumn<int> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get finishedAt => $composableBuilder(
+      column: $table.finishedAt, builder: (column) => column);
+
+  GeneratedColumn<double> get rating =>
+      $composableBuilder(column: $table.rating, builder: (column) => column);
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  $$BooksTableAnnotationComposer get bookId {
+    final $$BooksTableAnnotationComposer composer = $composerBuilder(
+        composer: this,
+        getCurrentColumn: (t) => t.bookId,
+        referencedTable: $db.books,
+        getReferencedColumn: (t) => t.id,
+        builder: (joinBuilder,
+                {$addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer}) =>
+            $$BooksTableAnnotationComposer(
+              $db: $db,
+              $table: $db.books,
+              $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+              joinBuilder: joinBuilder,
+              $removeJoinBuilderFromRootComposer:
+                  $removeJoinBuilderFromRootComposer,
+            ));
+    return composer;
+  }
+}
+
+class $$ReadCyclesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ReadCyclesTable,
+    ReadCycle,
+    $$ReadCyclesTableFilterComposer,
+    $$ReadCyclesTableOrderingComposer,
+    $$ReadCyclesTableAnnotationComposer,
+    $$ReadCyclesTableCreateCompanionBuilder,
+    $$ReadCyclesTableUpdateCompanionBuilder,
+    (ReadCycle, $$ReadCyclesTableReferences),
+    ReadCycle,
+    PrefetchHooks Function({bool bookId})> {
+  $$ReadCyclesTableTableManager(_$AppDatabase db, $ReadCyclesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReadCyclesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReadCyclesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReadCyclesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> bookId = const Value.absent(),
+            Value<int> cycleNumber = const Value.absent(),
+            Value<int?> startedAt = const Value.absent(),
+            Value<int?> finishedAt = const Value.absent(),
+            Value<double?> rating = const Value.absent(),
+            Value<String?> notes = const Value.absent(),
+            Value<int> createdAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ReadCyclesCompanion(
+            id: id,
+            bookId: bookId,
+            cycleNumber: cycleNumber,
+            startedAt: startedAt,
+            finishedAt: finishedAt,
+            rating: rating,
+            notes: notes,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String bookId,
+            Value<int> cycleNumber = const Value.absent(),
+            Value<int?> startedAt = const Value.absent(),
+            Value<int?> finishedAt = const Value.absent(),
+            Value<double?> rating = const Value.absent(),
+            Value<String?> notes = const Value.absent(),
+            required int createdAt,
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ReadCyclesCompanion.insert(
+            id: id,
+            bookId: bookId,
+            cycleNumber: cycleNumber,
+            startedAt: startedAt,
+            finishedAt: finishedAt,
+            rating: rating,
+            notes: notes,
+            createdAt: createdAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (
+                    e.readTable(table),
+                    $$ReadCyclesTableReferences(db, table, e)
+                  ))
+              .toList(),
+          prefetchHooksCallback: ({bookId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins: <
+                  T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic>>(state) {
+                if (bookId) {
+                  state = state.withJoin(
+                    currentTable: table,
+                    currentColumn: table.bookId,
+                    referencedTable:
+                        $$ReadCyclesTableReferences._bookIdTable(db),
+                    referencedColumn:
+                        $$ReadCyclesTableReferences._bookIdTable(db).id,
+                  ) as T;
+                }
+
+                return state;
+              },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ));
+}
+
+typedef $$ReadCyclesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ReadCyclesTable,
+    ReadCycle,
+    $$ReadCyclesTableFilterComposer,
+    $$ReadCyclesTableOrderingComposer,
+    $$ReadCyclesTableAnnotationComposer,
+    $$ReadCyclesTableCreateCompanionBuilder,
+    $$ReadCyclesTableUpdateCompanionBuilder,
+    (ReadCycle, $$ReadCyclesTableReferences),
+    ReadCycle,
+    PrefetchHooks Function({bool bookId})>;
+typedef $$ReadingChallengesTableCreateCompanionBuilder
+    = ReadingChallengesCompanion Function({
+  required String id,
+  required String title,
+  Value<String?> description,
+  Value<String> metricType,
+  required int targetValue,
+  required int startDateMs,
+  required int endDateMs,
+  Value<String?> filterFormat,
+  Value<String?> filterShelfId,
+  required int createdAt,
+  required int updatedAt,
+  Value<int?> deletedAt,
+  Value<int> rowid,
+});
+typedef $$ReadingChallengesTableUpdateCompanionBuilder
+    = ReadingChallengesCompanion Function({
+  Value<String> id,
+  Value<String> title,
+  Value<String?> description,
+  Value<String> metricType,
+  Value<int> targetValue,
+  Value<int> startDateMs,
+  Value<int> endDateMs,
+  Value<String?> filterFormat,
+  Value<String?> filterShelfId,
+  Value<int> createdAt,
+  Value<int> updatedAt,
+  Value<int?> deletedAt,
+  Value<int> rowid,
+});
+
+class $$ReadingChallengesTableFilterComposer
+    extends Composer<_$AppDatabase, $ReadingChallengesTable> {
+  $$ReadingChallengesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get metricType => $composableBuilder(
+      column: $table.metricType, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get targetValue => $composableBuilder(
+      column: $table.targetValue, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get startDateMs => $composableBuilder(
+      column: $table.startDateMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get endDateMs => $composableBuilder(
+      column: $table.endDateMs, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get filterFormat => $composableBuilder(
+      column: $table.filterFormat, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get filterShelfId => $composableBuilder(
+      column: $table.filterShelfId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$ReadingChallengesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ReadingChallengesTable> {
+  $$ReadingChallengesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+      column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get title => $composableBuilder(
+      column: $table.title, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get metricType => $composableBuilder(
+      column: $table.metricType, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get targetValue => $composableBuilder(
+      column: $table.targetValue, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get startDateMs => $composableBuilder(
+      column: $table.startDateMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get endDateMs => $composableBuilder(
+      column: $table.endDateMs, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get filterFormat => $composableBuilder(
+      column: $table.filterFormat,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get filterShelfId => $composableBuilder(
+      column: $table.filterShelfId,
+      builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+      column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+      column: $table.updatedAt, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+      column: $table.deletedAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$ReadingChallengesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ReadingChallengesTable> {
+  $$ReadingChallengesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+      column: $table.description, builder: (column) => column);
+
+  GeneratedColumn<String> get metricType => $composableBuilder(
+      column: $table.metricType, builder: (column) => column);
+
+  GeneratedColumn<int> get targetValue => $composableBuilder(
+      column: $table.targetValue, builder: (column) => column);
+
+  GeneratedColumn<int> get startDateMs => $composableBuilder(
+      column: $table.startDateMs, builder: (column) => column);
+
+  GeneratedColumn<int> get endDateMs =>
+      $composableBuilder(column: $table.endDateMs, builder: (column) => column);
+
+  GeneratedColumn<String> get filterFormat => $composableBuilder(
+      column: $table.filterFormat, builder: (column) => column);
+
+  GeneratedColumn<String> get filterShelfId => $composableBuilder(
+      column: $table.filterShelfId, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$ReadingChallengesTableTableManager extends RootTableManager<
+    _$AppDatabase,
+    $ReadingChallengesTable,
+    ReadingChallenge,
+    $$ReadingChallengesTableFilterComposer,
+    $$ReadingChallengesTableOrderingComposer,
+    $$ReadingChallengesTableAnnotationComposer,
+    $$ReadingChallengesTableCreateCompanionBuilder,
+    $$ReadingChallengesTableUpdateCompanionBuilder,
+    (
+      ReadingChallenge,
+      BaseReferences<_$AppDatabase, $ReadingChallengesTable, ReadingChallenge>
+    ),
+    ReadingChallenge,
+    PrefetchHooks Function()> {
+  $$ReadingChallengesTableTableManager(
+      _$AppDatabase db, $ReadingChallengesTable table)
+      : super(TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ReadingChallengesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ReadingChallengesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ReadingChallengesTableAnnotationComposer(
+                  $db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> id = const Value.absent(),
+            Value<String> title = const Value.absent(),
+            Value<String?> description = const Value.absent(),
+            Value<String> metricType = const Value.absent(),
+            Value<int> targetValue = const Value.absent(),
+            Value<int> startDateMs = const Value.absent(),
+            Value<int> endDateMs = const Value.absent(),
+            Value<String?> filterFormat = const Value.absent(),
+            Value<String?> filterShelfId = const Value.absent(),
+            Value<int> createdAt = const Value.absent(),
+            Value<int> updatedAt = const Value.absent(),
+            Value<int?> deletedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ReadingChallengesCompanion(
+            id: id,
+            title: title,
+            description: description,
+            metricType: metricType,
+            targetValue: targetValue,
+            startDateMs: startDateMs,
+            endDateMs: endDateMs,
+            filterFormat: filterFormat,
+            filterShelfId: filterShelfId,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            rowid: rowid,
+          ),
+          createCompanionCallback: ({
+            required String id,
+            required String title,
+            Value<String?> description = const Value.absent(),
+            Value<String> metricType = const Value.absent(),
+            required int targetValue,
+            required int startDateMs,
+            required int endDateMs,
+            Value<String?> filterFormat = const Value.absent(),
+            Value<String?> filterShelfId = const Value.absent(),
+            required int createdAt,
+            required int updatedAt,
+            Value<int?> deletedAt = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) =>
+              ReadingChallengesCompanion.insert(
+            id: id,
+            title: title,
+            description: description,
+            metricType: metricType,
+            targetValue: targetValue,
+            startDateMs: startDateMs,
+            endDateMs: endDateMs,
+            filterFormat: filterFormat,
+            filterShelfId: filterShelfId,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            deletedAt: deletedAt,
+            rowid: rowid,
+          ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ));
+}
+
+typedef $$ReadingChallengesTableProcessedTableManager = ProcessedTableManager<
+    _$AppDatabase,
+    $ReadingChallengesTable,
+    ReadingChallenge,
+    $$ReadingChallengesTableFilterComposer,
+    $$ReadingChallengesTableOrderingComposer,
+    $$ReadingChallengesTableAnnotationComposer,
+    $$ReadingChallengesTableCreateCompanionBuilder,
+    $$ReadingChallengesTableUpdateCompanionBuilder,
+    (
+      ReadingChallenge,
+      BaseReferences<_$AppDatabase, $ReadingChallengesTable, ReadingChallenge>
+    ),
+    ReadingChallenge,
+    PrefetchHooks Function()>;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -6012,4 +8000,8 @@ class $AppDatabaseManager {
       $$BookNotesTableTableManager(_db, _db.bookNotes);
   $$BookShelvesTableTableManager get bookShelves =>
       $$BookShelvesTableTableManager(_db, _db.bookShelves);
+  $$ReadCyclesTableTableManager get readCycles =>
+      $$ReadCyclesTableTableManager(_db, _db.readCycles);
+  $$ReadingChallengesTableTableManager get readingChallenges =>
+      $$ReadingChallengesTableTableManager(_db, _db.readingChallenges);
 }

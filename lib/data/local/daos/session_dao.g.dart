@@ -7,4 +7,7 @@ mixin _$SessionDaoMixin on DatabaseAccessor<AppDatabase> {
   $BooksTable get books => attachedDatabase.books;
   $ReadingSessionsTable get readingSessions => attachedDatabase.readingSessions;
   $BookNotesTable get bookNotes => attachedDatabase.bookNotes;
+  $ReadCyclesTable get readCycles => attachedDatabase.readCycles;
+  $ReadingChallengesTable get readingChallenges =>
+      attachedDatabase.readingChallenges;
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/local/database.dart';
+import '../../domain/models/lending_status_helper.dart';
 import 'library_filter_provider.dart';
 
 /// Reactive provider yielding books filtered and sorted according to LibraryFilterState.
@@ -22,6 +23,21 @@ final filteredBooksProvider = StreamProvider<List<Book>>((ref) {
     // 1. Filter by Reading Status
     if (filter.status != null && filter.status!.isNotEmpty) {
       result = result.where((b) => b.status == filter.status).toList();
+    }
+
+    // 1b. Filter by Overdue Lent
+    if (filter.overdueLentOnly) {
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      result = result
+          .where(
+            (b) => LendingStatusHelper.isOverdue(
+              status: b.status,
+              lentAt: b.lentAt,
+              remindAfterDays: b.remindAfterDays,
+              nowMs: nowMs,
+            ),
+          )
+          .toList();
     }
 
     // 2. Filter by Shelf (Category)

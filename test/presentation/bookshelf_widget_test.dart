@@ -257,5 +257,80 @@ void main() {
       expect(reorderedOld, 1);
       expect(reorderedNew, 0);
     });
+
+    testWidgets('Wraps long author names up to 2 lines on wide spines (>= 44dp) while keeping narrow or 2.0x-scaled spines at 1 line', (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Row(
+              children: [
+                BookSpine25DWidget(
+                  key: ValueKey('narrow-spine'),
+                  id: 'narrow',
+                  title: 'Short Book',
+                  authors: ['Brandon Sanderson'],
+                  pageCount: 300, // ~21.4 -> clamped 26dp
+                  format: 'paperback',
+                ),
+                BookSpine25DWidget(
+                  key: ValueKey('wide-spine'),
+                  id: 'wide',
+                  title: 'The Way of Kings',
+                  authors: ['Brandon Sanderson'],
+                  pageCount: 1007, // clamped 62dp (>= 44dp)
+                  format: 'hardcover',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final narrowAuthor = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('narrow-spine')),
+          matching: find.text('Brandon Sanderson'),
+        ),
+      );
+      final wideAuthor = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('wide-spine')),
+          matching: find.text('Brandon Sanderson'),
+        ),
+      );
+
+      expect(narrowAuthor.maxLines, 1);
+      expect(wideAuthor.maxLines, 2);
+
+      // At 2.0x Dynamic Type scale on a 45dp spine (630 pages), author safely drops to 1 line without overflow
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(2.0)),
+            child: Scaffold(
+              body: BookSpine25DWidget(
+                key: ValueKey('scaled-spine'),
+                id: 'scaled',
+                title: 'Dune',
+                authors: ['Frank Herbert'],
+                pageCount: 630, // 45dp
+                format: 'hardcover',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final scaledAuthor = tester.widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('scaled-spine')),
+          matching: find.text('Frank Herbert'),
+        ),
+      );
+      expect(scaledAuthor.maxLines, 1);
+    });
   });
 }

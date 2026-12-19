@@ -30,7 +30,9 @@ class Books extends Table {
   TextColumn get customSpinePath =>
       text().nullable()(); // Relative path to user spine image in media/spines/
   TextColumn get pdfPath =>
-      text().nullable()(); // Relative path to local PDF file in media/pdfs/
+      text().nullable()(); // Relative path to local PDF/EPUB file in media/pdfs/
+  TextColumn get audioPath =>
+      text().nullable()(); // Relative path to local audiobook file in media/audiobooks/ (Schema v8)
   IntColumn get lastReadPage =>
       integer().withDefault(const Constant(1))(); // Last read page index (1-based)
   IntColumn get lastReadParagraphIndex =>

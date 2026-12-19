@@ -11,15 +11,17 @@ import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/utils/cover_cache_manager.dart';
-import '../../../data/backup/restore_backup_service.dart';
 import '../../../data/local/database.dart';
 import '../../../data/services/csv_import_service.dart';
+import '../../../data/services/diagnostic_log_service.dart';
 import '../../../data/services/google_drive_backup_service.dart';
 import '../../../data/services/revenuecat_service.dart';
 import '../../../data/services/shelf_widget_service.dart';
 import '../bookshelf/manage_shelves_screen.dart';
+import 'diagnostic_logs_screen.dart';
 import 'dialogs/gift_redeem_dialog.dart';
 import 'dialogs/pro_paywall_sheet.dart';
+import 'dialogs/rsbk_conflict_review_sheet.dart';
 import 'widgets/pro_status_banner.dart';
 
 /// Screen managing Google Drive Cloud Sync (Pro), Local Backup Export/Import (.rsbk & .zip),
@@ -77,7 +79,11 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
   Future<void> _handleGoogleDriveBackup() async {
     final isPro = ref.read(isProUserProvider);
     if (!isPro) {
-      ProPaywallSheet.show(context, 'Google Drive Cloud Sync');
+      ProPaywallSheet.show(
+        context,
+        'Google Drive Cloud Sync',
+        debugModeOverride: widget.debugModeOverride,
+      );
       return;
     }
 
@@ -98,7 +104,11 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
   Future<void> _handleGoogleDriveRestore() async {
     final isPro = ref.read(isProUserProvider);
     if (!isPro) {
-      ProPaywallSheet.show(context, 'Google Drive Cloud Restore');
+      ProPaywallSheet.show(
+        context,
+        'Google Drive Cloud Restore',
+        debugModeOverride: widget.debugModeOverride,
+      );
       return;
     }
 
@@ -106,15 +116,45 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     final backupService = ref.read(googleDriveBackupServiceProvider);
     final db = ref.read(appDatabaseProvider);
 
-    final result = await backupService.downloadAndRestoreLatestRsbk(
-      db: db,
-      mode: RestoreMode.smartMerge,
+    final downloaded = await backupService.downloadLatestRsbkSnapshot();
+    if (downloaded.snapshot == null) {
+      setState(() => _isBackingUp = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(downloaded.message)),
+        );
+      }
+      return;
+    }
+
+    final preview =
+        await backupService.previewSnapshot(db, downloaded.snapshot!);
+    setState(() => _isBackingUp = false);
+    if (!mounted) return;
+
+    final decision = await RsbkConflictReviewSheet.show(
+      context,
+      preview: preview,
+    );
+    if (decision == null || !mounted) return;
+
+    setState(() => _isBackingUp = true);
+    final result = await backupService.applySnapshot(
+      db,
+      downloaded.snapshot!,
+      mode: decision.mode,
+      bookDecisions: decision.bookDecisions,
     );
     setState(() => _isBackingUp = false);
+    await _refreshStorageStats();
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.message)),
+        SnackBar(
+          content: Text(
+            'Cloud snapshot restored: ${result.booksMerged} books merged.',
+          ),
+        ),
       );
     }
   }
@@ -159,8 +199,14 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
           SnackBar(content: Text('Exported snapshot to ${targetFile.path}')),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       setState(() => _isBackingUp = false);
+      await ref.read(diagnosticLogServiceProvider).error(
+            'SettingsBackup',
+            'RSBK export failed',
+            error: e,
+            stackTrace: st,
+          );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Export failed: $e')),
@@ -179,36 +225,27 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
       if (file == null) return;
       if (!mounted) return;
 
-      final shouldMerge = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Restore Backup Snapshot'),
-          content: const Text(
-            'Smart Merge (Recommended): Merges records using Last-Write-Wins and preserves books you added recently.\n\nOverwrite: Clears local library and replaces everything with this backup.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Smart Merge'),
-            ),
-          ],
-        ),
-      );
-
-      if (shouldMerge != true) return;
-
-      setState(() => _isBackingUp = true);
       final backupService = ref.read(googleDriveBackupServiceProvider);
       final db = ref.read(appDatabaseProvider);
 
-      final result = await backupService.importLocalRsbk(
-        db: db,
-        sourceFile: File(file.path),
-        mode: RestoreMode.smartMerge,
+      setState(() => _isBackingUp = true);
+      final snapshot = await backupService.readLocalRsbkSnapshot(File(file.path));
+      final preview = await backupService.previewSnapshot(db, snapshot);
+      setState(() => _isBackingUp = false);
+      if (!mounted) return;
+
+      final decision = await RsbkConflictReviewSheet.show(
+        context,
+        preview: preview,
+      );
+      if (decision == null || !mounted) return;
+
+      setState(() => _isBackingUp = true);
+      final result = await backupService.applySnapshot(
+        db,
+        snapshot,
+        mode: decision.mode,
+        bookDecisions: decision.bookDecisions,
       );
 
       setState(() => _isBackingUp = false);
@@ -219,8 +256,14 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
           SnackBar(content: Text(result.message)),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       setState(() => _isBackingUp = false);
+      await ref.read(diagnosticLogServiceProvider).error(
+            'SettingsBackup',
+            'RSBK restore failed',
+            error: e,
+            stackTrace: st,
+          );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Restore failed: $e')),
@@ -269,8 +312,14 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
           SnackBar(content: Text('Exported backup to ${targetFile.path}')),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       setState(() => _isBackingUp = false);
+      await ref.read(diagnosticLogServiceProvider).error(
+            'SettingsBackup',
+            'ZIP backup export failed',
+            error: e,
+            stackTrace: st,
+          );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Export failed: $e')),
@@ -309,8 +358,14 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
           ),
         );
       }
-    } catch (e) {
+    } catch (e, st) {
       setState(() => _isBackingUp = false);
+      await ref.read(diagnosticLogServiceProvider).error(
+            'SettingsBackup',
+            'ZIP backup restore failed',
+            error: e,
+            stackTrace: st,
+          );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Restore failed: $e')),
@@ -570,7 +625,11 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                 ProStatusBanner(
                   isPro: isPro,
                   onTap: !isPro
-                      ? () => ProPaywallSheet.show(context, 'ReadSanctuary Pro')
+                      ? () => ProPaywallSheet.show(
+                            context,
+                            'ReadSanctuary Pro',
+                            debugModeOverride: widget.debugModeOverride,
+                          )
                       : null,
                 ),
 
@@ -582,6 +641,24 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                       : 'Have a promotional key or gift pass? Enter it here'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => GiftRedeemDialog.show(context),
+                ),
+
+                ListTile(
+                  leading: const Icon(Icons.restore_page_outlined,
+                      color: Colors.amber),
+                  title: const Text('Restore Store Purchases'),
+                  subtitle: const Text(
+                      'Re-sync previous App Store or Google Play Pro entitlements'),
+                  onTap: () async {
+                    final result = await ref
+                        .read(isProUserProvider.notifier)
+                        .restorePurchasesDetailed();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(result.message)),
+                      );
+                    }
+                  },
                 ),
 
                 const Divider(),
@@ -782,6 +859,33 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
 
                 const Divider(),
 
+                // Diagnostics & Local Support Logs
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  child: Text(
+                    'DIAGNOSTICS & SUPPORT',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF616161)),
+                  ),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.bug_report_outlined,
+                      color: Colors.brown),
+                  title: const Text('Diagnostic Error Logs'),
+                  subtitle: const Text(
+                      'Inspect or export local privacy-safe logs (zero tracking SDKs)'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const DiagnosticLogsScreen(),
+                    ),
+                  ),
+                ),
+
+                const Divider(),
+
                 // Footer with Creator Easter Egg
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 24.0),
@@ -794,7 +898,7 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                         child: Column(
                           children: [
                             Text(
-                              'ReadSanctuary v1.2.0',
+                              'ReadSanctuary v1.3.0',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Colors.grey.shade700,

@@ -5,7 +5,7 @@ import 'models/backup_snapshot_dto.dart';
 
 /// Serializes local SQLite database state into a versioned, portable, Gzipped JSON payload (.rsbk).
 class BackupSerializer {
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 4;
   static const String currentAppVersion = '1.3.0';
 
   /// Serializes the entire database into a Gzipped byte list (.rsbk).
@@ -20,6 +20,9 @@ class BackupSerializer {
     final bookShelves = await db.select(db.bookShelves).get();
     final readingSessions = await db.sessionDao.getAllSessions();
     final bookNotes = await db.select(db.bookNotes).get();
+    final readCycles = await db.sessionDao.getAllReadCycles();
+    final readingChallenges =
+        await db.sessionDao.getAllReadingChallenges(includeDeleted: true);
 
     // 2. Build JSON mapping
     final dataMap = {
@@ -30,6 +33,9 @@ class BackupSerializer {
       'reading_sessions':
           readingSessions.map((rs) => _sessionToJson(rs)).toList(),
       'book_notes': bookNotes.map((bn) => _noteToJson(bn)).toList(),
+      'read_cycles': readCycles.map((rc) => _readCycleToJson(rc)).toList(),
+      'reading_challenges':
+          readingChallenges.map((c) => _challengeToJson(c)).toList(),
     };
 
     final snapshot = BackupSnapshotDto(
@@ -75,6 +81,7 @@ class BackupSerializer {
         'back_cover_path': b.backCoverPath,
         'custom_spine_path': b.customSpinePath,
         'pdf_path': b.pdfPath,
+        'audio_path': b.audioPath,
         'last_read_page': b.lastReadPage,
         'last_read_paragraph_index': b.lastReadParagraphIndex,
         'total_duration_minutes': b.totalDurationMinutes,
@@ -135,6 +142,35 @@ class BackupSerializer {
         'note_type': bn.noteType,
         'content': bn.content,
         'page_number': bn.pageNumber,
+        'paragraph_index': bn.paragraphIndex,
+        'highlight_color': bn.highlightColor,
+        'annotation': bn.annotation,
         'created_at': bn.createdAt,
+      };
+
+  Map<String, dynamic> _readCycleToJson(ReadCycle rc) => {
+        'id': rc.id,
+        'book_id': rc.bookId,
+        'cycle_number': rc.cycleNumber,
+        'started_at': rc.startedAt,
+        'finished_at': rc.finishedAt,
+        'rating': rc.rating,
+        'notes': rc.notes,
+        'created_at': rc.createdAt,
+      };
+
+  Map<String, dynamic> _challengeToJson(ReadingChallenge rc) => {
+        'id': rc.id,
+        'title': rc.title,
+        'description': rc.description,
+        'metric_type': rc.metricType,
+        'target_value': rc.targetValue,
+        'start_date_ms': rc.startDateMs,
+        'end_date_ms': rc.endDateMs,
+        'filter_format': rc.filterFormat,
+        'filter_shelf_id': rc.filterShelfId,
+        'created_at': rc.createdAt,
+        'updated_at': rc.updatedAt,
+        'deleted_at': rc.deletedAt,
       };
 }

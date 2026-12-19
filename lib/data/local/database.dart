@@ -12,6 +12,8 @@ import 'daos/shelf_dao.dart';
 import 'tables/book_notes.dart';
 import 'tables/book_shelves.dart';
 import 'tables/books.dart';
+import 'tables/read_cycles.dart';
+import 'tables/reading_challenges.dart';
 import 'tables/reading_sessions.dart';
 import 'tables/shelf_items.dart';
 import 'tables/shelves.dart';
@@ -23,14 +25,23 @@ export 'daos/shelf_dao.dart';
 part 'database.g.dart';
 
 @DriftDatabase(
-  tables: [Books, Shelves, ShelfItems, ReadingSessions, BookNotes, BookShelves],
+  tables: [
+    Books,
+    Shelves,
+    ShelfItems,
+    ReadingSessions,
+    BookNotes,
+    BookShelves,
+    ReadCycles,
+    ReadingChallenges,
+  ],
   daos: [BookDao, ShelfDao, SessionDao],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? e]) : super(e ?? _openConnection());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -88,6 +99,22 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(books, books.listenedDurationMinutes);
             await m.addColumn(books, books.lentAt);
             await m.addColumn(books, books.remindAfterDays);
+          }
+          if (from < 8) {
+            await m.addColumn(books, books.audioPath);
+            await m.addColumn(bookNotes, bookNotes.paragraphIndex);
+            await m.addColumn(bookNotes, bookNotes.highlightColor);
+            await m.addColumn(bookNotes, bookNotes.annotation);
+            await m.createTable(readCycles);
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS read_cycles_book_idx ON read_cycles (book_id);');
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS read_cycles_finished_idx ON read_cycles (finished_at);');
+          }
+          if (from < 9) {
+            await m.createTable(readingChallenges);
+            await customStatement(
+                'CREATE INDEX IF NOT EXISTS reading_challenges_dates_idx ON reading_challenges (start_date_ms, end_date_ms);');
           }
         },
         beforeOpen: (details) async {

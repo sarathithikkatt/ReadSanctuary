@@ -14,6 +14,8 @@ import 'package:readsanctuary/presentation/screens/bookshelf/widgets/book_spine_
 import 'package:readsanctuary/presentation/screens/bookshelf/widgets/interactive_3d_book_viewer.dart';
 import 'package:readsanctuary/presentation/screens/bookshelf/widgets/library_grid_view.dart';
 import 'package:readsanctuary/presentation/screens/bookshelf/widgets/shelf_prop_widget.dart';
+import 'package:readsanctuary/presentation/screens/settings_backup/diagnostic_logs_screen.dart';
+import 'package:readsanctuary/presentation/screens/settings_backup/dialogs/pro_paywall_sheet.dart';
 import 'package:readsanctuary/presentation/screens/settings_backup/settings_backup_screen.dart';
 import 'package:readsanctuary/presentation/screens/stats/stats_screen.dart';
 import 'package:readsanctuary/presentation/screens/timer/reading_timer_screen.dart';
@@ -356,6 +358,22 @@ void main() {
     testWidgets('Interactive3dBookViewer renders at 2.0x text scale without overflow', (tester) async {
       final book = _sampleBook(id: 's2x-6');
       await pumpAtTextScale2x(tester, Interactive3dBookViewer(book: book));
+    });
+
+    testWidgets('DiagnosticLogsScreen renders at 2.0x text scale without overflow', (tester) async {
+      await pumpAtTextScale2x(tester, const DiagnosticLogsScreen());
+    });
+
+    testWidgets('ProPaywallSheet renders at 2.0x text scale without overflow', (tester) async {
+      await pumpAtTextScale2x(
+        tester,
+        const Scaffold(
+          body: ProPaywallSheet(
+            featureName: 'Google Drive Sync',
+            debugModeOverride: false,
+          ),
+        ),
+      );
     });
   });
 }

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../core/constants/book_formats.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../../core/utils/image_storage_helper.dart';
 import '../../../../data/local/database.dart';
@@ -196,6 +197,31 @@ class BookActionButtons extends ConsumerWidget {
     }
   }
 
+  Future<void> _handleUploadAudiobook(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final storage = ref.read(imageStorageHelperProvider);
+    final path = await storage.pickAndSaveAudiobook(bookId: book.id);
+    if (path != null && context.mounted) {
+      final db = ref.read(appDatabaseProvider);
+      await db.bookDao.updateBookAudioPath(book.id, path);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Audiobook file attached! Tap Listen & Timer to play 🎧'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleRemoveAudiobook(BuildContext context, WidgetRef ref) async {
+    final db = ref.read(appDatabaseProvider);
+    await db.bookDao.updateBookAudioPath(book.id, null);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Audiobook file detached.')),
+      );
+    }
+  }
+
   Future<void> _handleCropSpine(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     Uint8List? coverBytes;
@@ -238,6 +264,9 @@ class BookActionButtons extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hasFile = book.pdfPath != null && book.pdfPath!.isNotEmpty;
+    final hasAudio = book.audioPath != null && book.audioPath!.isNotEmpty;
+    final isAudiobook =
+        book.format.toLowerCase() == BookFormat.audiobook.id;
     final isEpub = hasFile &&
         (book.pdfPath!.toLowerCase().endsWith('.epub') ||
             book.pdfPath!.toLowerCase().endsWith('.epub3'));
@@ -245,6 +274,82 @@ class BookActionButtons extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (isAudiobook || hasAudio) ...[
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF1F4E5F),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 13),
+                  ),
+                  icon: Icon(
+                    hasAudio ? Icons.headphones : Icons.audio_file_outlined,
+                    size: 20,
+                  ),
+                  label: Text(
+                    hasAudio
+                        ? 'Listen & Sleep Timer'
+                        : 'Attach Audiobook File',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  onPressed: () {
+                    if (hasAudio) {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ReadingTimerScreen(book: book),
+                        ),
+                      );
+                    } else {
+                      _handleUploadAudiobook(context, ref);
+                    }
+                  },
+                ),
+              ),
+              if (hasAudio) ...[
+                const SizedBox(width: 6),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.black.withOpacity(0.1)),
+                  ),
+                  child: PopupMenuButton<String>(
+                    icon: const Icon(Icons.more_vert, size: 20),
+                    tooltip: 'Audiobook File Options',
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    onSelected: (val) {
+                      if (val == 'replace_audio') {
+                        _handleUploadAudiobook(context, ref);
+                      } else if (val == 'remove_audio') {
+                        _handleRemoveAudiobook(context, ref);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'replace_audio',
+                        child: Text('Replace Audio File'),
+                      ),
+                      PopupMenuItem(
+                        value: 'remove_audio',
+                        child: Text('Detach Audio File'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+        ],
         // Primary Action Row
         if (hasFile) ...[
           Row(

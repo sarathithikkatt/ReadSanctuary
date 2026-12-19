@@ -140,6 +140,30 @@ class BookNotesSection extends StatelessWidget {
                           color: Color(0xFF2C2C2C),
                         ),
                       ),
+                      if (note.annotation != null &&
+                          note.annotation!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: note.highlightColor == 'mint'
+                                ? const Color(0x2234D399)
+                                : const Color(0x22FBBF24),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Note: ${note.annotation!}',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Color(0xFF3E2723),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 );

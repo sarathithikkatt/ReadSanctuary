@@ -1,7 +1,7 @@
 # ReadSanctuary — Engineering Plan History (`plan.md`)
 
-> **Status:** All foundational MVP phases and Hardening Roadmap Phases 1–4 (+ Visual E2E Audit fixes) are **completed and verified**.  
-> **For Forward Planning:** Use [**ROADMAP.md**](ROADMAP.md) together with [**requirement.md**](requirement.md) and [**README_DEV.md**](README_DEV.md) to plan Phases 5–7.
+> **Status:** All foundational MVP phases, Hardening Roadmap Phases 1–4 (+ Visual E2E Audit fixes), **Phase 5 (Store Launch Readiness, Live Billing & Diagnostics)**, **Phase 6 (Deeper EPUB Reader, Rereads & Audiobook Controls)**, and **Phase 7 (Discovery, Custom Challenges & Ecosystem Bridges)** code items are **completed and verified** (`v1.3.0+4`).  
+> **For Forward Planning:** Use [**ROADMAP.md**](ROADMAP.md) together with [**requirement.md**](requirement.md) and [**README_DEV.md**](README_DEV.md) to supply live store secrets, run physical-device `--profile` QA, and prioritize post-launch enhancements.
 
 ---
 
@@ -51,5 +51,41 @@
 
 ---
 
+## Completed Phase 5 — Store Launch Readiness, Live Billing & Diagnostics (v1.3.0+4)
+
+- [x] **RevenueCat `--dart-define` Platform Config & Live Paywall Flow**:
+  - Added `RevenueCatConfig` (`REVENUECAT_ANDROID_KEY`, `REVENUECAT_IOS_KEY`, `REVENUECAT_MACOS_KEY`, `REVENUECAT_API_KEY`) and testable `RevenueCatGateway` inside `lib/data/services/revenuecat_service.dart`, initialized safely on launch via `ReadSanctuaryApp`.
+  - Upgraded `ProPaywallSheet` to load store offerings (`fetchAvailablePackages`), select packages (`purchasePackageDetailed`), and expose `Restore Store Purchases` in both the paywall and `SettingsBackupScreen`.
+- [x] **Privacy-Preserving Local Diagnostic Logs & Export**:
+  - Built `DiagnosticLogService` (`<AppDocs>/logs/diagnostics.jsonl`, bounded ring buffer, zero tracking SDKs, automatic redaction of vouchers/bearer tokens/API keys) wired to `FlutterError.onError` and `PlatformDispatcher.instance.onError` in `lib/main.dart`.
+  - Built `DiagnosticLogsScreen` accessible from `SettingsBackupScreen` with severity filter chips, clipboard copy, `.log` export/share, and log clearing.
+- [x] **CI/CD, Android Keystore Readiness & Spine UX Polish**:
+  - Updated `.github/workflows/ci.yml` triggers to `[main, master]` and added conditional Android keystore decoding + RevenueCat `--dart-define` secret flags; wired `android/app/build.gradle` for `key.properties` / CI env signing with debug fallback.
+  - Added `TextScaler`-aware 2-line author wrap on wide spines (`>= 44dp`) in `BookSpine25DWidget`.
+
+## Completed Phase 6 — Deeper EPUB Reader, Rereads & Audiobook Controls (`v1.3.0+4`)
+- **Bundled Permissive Typography (`assets/fonts/`)**:
+  - Bundled static SIL OFL 1.1 `Literata` (Serif) and `AtkinsonHyperlegible` (Accessible) `.ttf` families with `OFL-Literata.txt` and `OFL-AtkinsonHyperlegible.txt` in `assets/fonts/` and declared them in `pubspec.yaml` and `EpubReaderScreen`.
+- **Persistent Visual Text Highlights in EPUB (Drift Schema v8)**:
+  - Extended `book_notes` with `paragraph_index`, `highlight_color`, and `annotation`; added pure-Dart `EpubHighlightHelper` inline span splitting (`HighlightSegment`); wired `SelectionArea` (`Save Quote` and `Highlight Mint`) and tap-to-edit highlight annotation/color/delete sheet in `EpubReaderScreen`.
+- **Reread Cycles (`read_cycles` / Drift Schema v8 / `.rsbk` v3)**:
+  - Added `read_cycles` table, `ReadCycleEntity`, pure-Dart `ReadCycleStatsHelper` (`BookCompletionRecord`, `PeriodCompletionSummary`), `SessionDao` reread queries, `ReadCyclesSection` in `BookDetailScreen`, and reread-aware totals without double-counting in `StatsScreen` / `YearlyGoalCard`.
+  - Updated `EpubReaderScreen._recordReadingSession()` to preserve original `books.finishedAt` on rereads and log reread completions; updated `.rsbk` to `schema_version: 3` (backward-compatible with v1 & v2) and added `SchemaVerifier` `v7 -> v8` migration test.
+- **Audiobook Playback & Sleep Timer**:
+  - Added `books.audio_path`, `ImageStorageHelper.pickAndSaveAudiobook` / `getAudiobooksDirectory` / `saveAudiobookBytes`, `AudiobookPlayerService` (`audioplayers`), `AmbientSoundscapeService.fadeOutAndPause`, sleep timer presets (`Off`, `15m`, `30m`, `45m`, `60m`, `End of Track`) + fade-out pause in `ReadingTimerScreen`, and attach/play controls in `BookActionButtons`.
+
+## Completed Phase 7 — Discovery, Custom Challenges & Ecosystem Bridges (`v1.3.0+4`)
+- **TBR Pick-Next Roulette & Custom Reading Challenges (Drift Schema v9 / `.rsbk` v4)**:
+  - Added pure-Dart `TbrRouletteHelper` (`TbrLengthBucket`, mood presets, keyword, format, shelf filtering, and repeat avoidance) and `TbrRouletteSheet` wired from `BookshelfScreen` and `StatsScreen`.
+  - Added `reading_challenges` Drift Schema v9 table, `ReadingChallengeEntity`, pure-Dart `ReadingChallengeProgressHelper`, `SessionDao` challenge streams/CRUD, `SchemaVerifier` `v8 -> v9` migration test, and `CustomChallengesSection` on `StatsScreen`.
+- **Lending Dashboard & Overdue Filter**:
+  - Added pure-Dart `LendingStatusHelper` (`daysOut`, `isOverdue`, urgency sorting), `overdueLentOnly` and `Lent` filters in `LibraryFilterState` / `filteredBooksProvider` / `LibraryFilterBottomSheet`, `LendingDashboardScreen`, `BookDao.markBookReturned`, and inline due/overdue badges + **Mark Returned** actions on `BookDetailHeader`.
+- **OPDS & Calibre Library Sync**:
+  - Added clean-room OPDS 1.2 Atom/XML catalog client (`OpdsCatalogService` supporting relative URLs, navigation subsections, search URI templates, pagination, optional HTTP Basic Auth, and `<AppDocs>/media/` downloads via `ImageStorageHelper`) and `OpdsBrowserScreen` reachable from `BookshelfScreen` and `BookSearchScreen`.
+- **Interactive `.rsbk` Conflict Review Sheet**:
+  - Added `BackupDiffPreview` / `RestoreBackupService.computeDiffPreview` + per-book `ConflictResolution` overrides, `GoogleDriveBackupService.downloadLatestRsbkSnapshot`, and `RsbkConflictReviewSheet` wired into both local `.rsbk` v4 imports and Google Drive cloud restores in `SettingsBackupScreen`.
+
+---
+
 ## Next Steps
-Proceed to [**ROADMAP.md**](ROADMAP.md) for current release blockers, architecture debt notes, and candidate Phases 5–7 planning specifications.
+Proceed to [**ROADMAP.md**](ROADMAP.md) for remaining external release configuration (live RevenueCat SDK keys, signing keystores, physical Android/iOS `--profile` QA) and post-launch feature ideas.

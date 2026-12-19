@@ -1,9 +1,116 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'diagnostic_log_service.dart';
 import 'offline_voucher_verifier.dart';
+
+/// Resolves platform-specific RevenueCat public SDK keys supplied at build time via `--dart-define`.
+class RevenueCatConfig {
+  static const String androidApiKey =
+      String.fromEnvironment('REVENUECAT_ANDROID_KEY');
+  static const String iosApiKey =
+      String.fromEnvironment('REVENUECAT_IOS_KEY');
+  static const String macosApiKey =
+      String.fromEnvironment('REVENUECAT_MACOS_KEY');
+  static const String sharedApiKey =
+      String.fromEnvironment('REVENUECAT_API_KEY');
+
+  /// Resolves the RevenueCat public SDK key for [platform] (or [defaultTargetPlatform]),
+  /// returning `null` when running on unsupported desktop/web targets or when unconfigured.
+  static String? resolveApiKey({
+    TargetPlatform? platform,
+    bool? isWeb,
+    String? androidKeyOverride,
+    String? iosKeyOverride,
+    String? macosKeyOverride,
+    String? sharedKeyOverride,
+  }) {
+    if (isWeb ?? kIsWeb) return null;
+
+    final target = platform ?? defaultTargetPlatform;
+    final shared = _normalizeKey(sharedKeyOverride ?? sharedApiKey);
+
+    switch (target) {
+      case TargetPlatform.android:
+        return _normalizeKey(androidKeyOverride ?? androidApiKey) ?? shared;
+      case TargetPlatform.iOS:
+        return _normalizeKey(iosKeyOverride ?? iosApiKey) ?? shared;
+      case TargetPlatform.macOS:
+        return _normalizeKey(macosKeyOverride ?? macosApiKey) ?? shared;
+      case TargetPlatform.windows:
+      case TargetPlatform.linux:
+      case TargetPlatform.fuchsia:
+        return null;
+    }
+  }
+
+  static bool get isConfiguredForCurrentPlatform => resolveApiKey() != null;
+
+  static String? _normalizeKey(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    final upper = trimmed.toUpperCase();
+    if (upper.startsWith('YOUR_') ||
+        upper.startsWith('REPLACE_') ||
+        upper == 'PLACEHOLDER') {
+      return null;
+    }
+    return trimmed;
+  }
+}
+
+/// Outcome returned by live purchase and restore operations.
+class ProActionResult {
+  final bool unlocked;
+  final bool cancelled;
+  final String message;
+
+  const ProActionResult({
+    required this.unlocked,
+    this.cancelled = false,
+    required this.message,
+  });
+}
+
+/// Abstraction over `purchases_flutter`'s static [Purchases] SDK for unit testing.
+abstract class RevenueCatGateway {
+  Future<void> configure(String apiKey);
+  void addCustomerInfoUpdateListener(CustomerInfoUpdateListener listener);
+  Future<CustomerInfo> getCustomerInfo();
+  Future<Offerings> getOfferings();
+  Future<CustomerInfo> purchasePackage(Package package);
+  Future<CustomerInfo> restorePurchases();
+}
+
+class _DefaultRevenueCatGateway implements RevenueCatGateway {
+  const _DefaultRevenueCatGateway();
+
+  @override
+  Future<void> configure(String apiKey) =>
+      Purchases.configure(PurchasesConfiguration(apiKey));
+
+  @override
+  void addCustomerInfoUpdateListener(CustomerInfoUpdateListener listener) =>
+      Purchases.addCustomerInfoUpdateListener(listener);
+
+  @override
+  Future<CustomerInfo> getCustomerInfo() => Purchases.getCustomerInfo();
+
+  @override
+  Future<Offerings> getOfferings() => Purchases.getOfferings();
+
+  @override
+  Future<CustomerInfo> purchasePackage(Package package) async {
+    final result = await Purchases.purchase(PurchaseParams.package(package));
+    return result.customerInfo;
+  }
+
+  @override
+  Future<CustomerInfo> restorePurchases() => Purchases.restorePurchases();
+}
 
 /// State notifier managing Pro subscription / lifetime unlock state,
 /// persistent SharedPreferences caching, Ed25519 offline voucher verification,
@@ -18,17 +125,26 @@ class ProUserNotifier extends StateNotifier<bool> {
   static const String spKeyVoucherExp = 'shelfcraft_pro_voucher_exp';
 
   final OfflineVoucherVerifier _voucherVerifier;
+  final RevenueCatGateway _gateway;
+  final DiagnosticLogService? _logger;
 
   String? _unlockSource;
   String? _redeemedCode;
+  bool _isConfigured = false;
+  bool _listenerRegistered = false;
 
   String? get unlockSource => _unlockSource;
   String? get redeemedCode => _redeemedCode;
+  bool get isStoreConfigured => _isConfigured;
 
   ProUserNotifier({
     bool initialPro = false,
     OfflineVoucherVerifier? voucherVerifier,
+    RevenueCatGateway? gateway,
+    DiagnosticLogService? logger,
   })  : _voucherVerifier = voucherVerifier ?? OfflineVoucherVerifier(),
+        _gateway = gateway ?? const _DefaultRevenueCatGateway(),
+        _logger = logger,
         super(initialPro) {
     _loadSavedProStatus();
   }
@@ -56,7 +172,14 @@ class ProUserNotifier extends StateNotifier<bool> {
       _unlockSource ??= savedSource;
       _redeemedCode ??= savedCode;
       state = true;
-    } catch (_) {}
+    } catch (e, st) {
+      _logger?.warning(
+        'ProUserNotifier',
+        'Failed loading saved Pro status',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   /// Validates and redeems an Ed25519-signed offline voucher token (`RS1.<payload>.<sig>`).
@@ -72,6 +195,7 @@ class ProUserNotifier extends StateNotifier<bool> {
       expSeconds: payload.exp,
     );
     state = true;
+    _logger?.info('ProUserNotifier', 'Redeemed offline Pro voucher ${payload.id}');
     return true;
   }
 
@@ -110,28 +234,113 @@ class ProUserNotifier extends StateNotifier<bool> {
         await prefs.remove(spKeyRedeemedCode);
         await prefs.remove(spKeyVoucherExp);
       }
-    } catch (_) {}
+    } catch (e, st) {
+      _logger?.warning(
+        'ProUserNotifier',
+        'Failed persisting Pro status',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  /// Initializes RevenueCat using `--dart-define` platform API keys if present.
+  Future<bool> initializeFromEnvironment({
+    TargetPlatform? platform,
+    bool? isWeb,
+  }) async {
+    final key = RevenueCatConfig.resolveApiKey(
+      platform: platform,
+      isWeb: isWeb,
+    );
+    if (key == null) return false;
+    await initialize(apiKey: key);
+    return _isConfigured;
   }
 
   /// Initializes RevenueCat with the platform API key.
   Future<void> initialize({required String apiKey}) async {
-    try {
-      await Purchases.configure(PurchasesConfiguration(apiKey));
-      await checkProStatus();
+    final trimmed = apiKey.trim();
+    if (trimmed.isEmpty || _isConfigured) return;
 
-      Purchases.addCustomerInfoUpdateListener((customerInfo) {
-        _updateFromCustomerInfo(customerInfo);
-      });
-    } catch (_) {}
+    try {
+      await _gateway.configure(trimmed);
+      _isConfigured = true;
+      if (!_listenerRegistered) {
+        _gateway.addCustomerInfoUpdateListener(_updateFromCustomerInfo);
+        _listenerRegistered = true;
+      }
+      await checkProStatus();
+    } catch (e, st) {
+      _isConfigured = false;
+      _logger?.error(
+        'ProUserNotifier',
+        'RevenueCat initialization failed',
+        error: e,
+        stackTrace: st,
+      );
+    }
   }
 
   /// Checks active entitlements from RevenueCat CustomerInfo.
   Future<bool> checkProStatus() async {
+    if (!_isConfigured) return state;
     try {
-      final customerInfo = await Purchases.getCustomerInfo();
+      final customerInfo = await _gateway.getCustomerInfo();
       return _updateFromCustomerInfo(customerInfo);
-    } catch (_) {
+    } catch (e, st) {
+      _logger?.warning(
+        'ProUserNotifier',
+        'Failed checking RevenueCat entitlement status',
+        error: e,
+        stackTrace: st,
+      );
       return state;
+    }
+  }
+
+  /// Fetches available packages from RevenueCat's current offering,
+  /// prioritizing Lifetime -> Annual -> Monthly -> others.
+  Future<List<Package>> fetchAvailablePackages() async {
+    if (!_isConfigured) return const [];
+    try {
+      final offerings = await _gateway.getOfferings();
+      final packages = List<Package>.from(
+        offerings.current?.availablePackages ?? const <Package>[],
+      );
+      packages.sort((a, b) => _packagePriority(a.packageType)
+          .compareTo(_packagePriority(b.packageType)));
+      return packages;
+    } catch (e, st) {
+      _logger?.warning(
+        'ProUserNotifier',
+        'Failed loading store offerings',
+        error: e,
+        stackTrace: st,
+      );
+      return const [];
+    }
+  }
+
+  static int _packagePriority(PackageType type) {
+    switch (type) {
+      case PackageType.lifetime:
+        return 0;
+      case PackageType.annual:
+        return 1;
+      case PackageType.sixMonth:
+        return 2;
+      case PackageType.threeMonth:
+        return 3;
+      case PackageType.twoMonth:
+        return 4;
+      case PackageType.monthly:
+        return 5;
+      case PackageType.weekly:
+        return 6;
+      case PackageType.custom:
+      case PackageType.unknown:
+        return 7;
     }
   }
 
@@ -139,31 +348,101 @@ class ProUserNotifier extends StateNotifier<bool> {
   bool applyCustomerInfo(CustomerInfo customerInfo) =>
       _updateFromCustomerInfo(customerInfo);
 
+  /// Purchases a selected offering package via RevenueCat with structured feedback.
+  Future<ProActionResult> purchasePackageDetailed(Package package) async {
+    if (!_isConfigured) {
+      return const ProActionResult(
+        unlocked: false,
+        message: 'Store billing is not configured in this build.',
+      );
+    }
+
+    try {
+      final customerInfo = await _gateway.purchasePackage(package);
+      final unlocked = _updateFromCustomerInfo(customerInfo);
+      return ProActionResult(
+        unlocked: unlocked,
+        message: unlocked
+            ? 'Pro unlocked! Thank you for supporting ReadSanctuary!'
+            : 'Purchase completed, awaiting store entitlement confirmation.',
+      );
+    } on PlatformException catch (e, st) {
+      final errorCode = PurchasesErrorHelper.getErrorCode(e);
+      if (errorCode == PurchasesErrorCode.purchaseCancelledError) {
+        return const ProActionResult(
+          unlocked: false,
+          cancelled: true,
+          message: 'Purchase cancelled.',
+        );
+      }
+      _logger?.error(
+        'ProUserNotifier',
+        'Store purchase failed (${errorCode.name})',
+        error: e,
+        stackTrace: st,
+      );
+      return ProActionResult(
+        unlocked: state,
+        message: 'Purchase failed (${errorCode.name}). Please try again.',
+      );
+    } catch (e, st) {
+      _logger?.error(
+        'ProUserNotifier',
+        'Unexpected purchase error',
+        error: e,
+        stackTrace: st,
+      );
+      return ProActionResult(
+        unlocked: state,
+        message: 'Unable to complete purchase right now.',
+      );
+    }
+  }
+
   /// Purchases a selected offering package via RevenueCat.
   Future<bool> purchasePackage(Package package) async {
+    final res = await purchasePackageDetailed(package);
+    return res.unlocked;
+  }
+
+  /// Restores previous App Store / Google Play purchases with structured feedback.
+  Future<ProActionResult> restorePurchasesDetailed() async {
+    if (!_isConfigured) {
+      return ProActionResult(
+        unlocked: state,
+        message: state
+            ? 'Pro is active on this device.'
+            : 'Store billing unavailable in this build. Use a signed voucher or store build.',
+      );
+    }
+
     try {
-      final purchaseResult =
-          await Purchases.purchase(PurchaseParams.package(package));
-      return _updateFromCustomerInfo(purchaseResult.customerInfo);
-    } on PlatformException catch (e) {
-      final errorCode = PurchasesErrorHelper.getErrorCode(e);
-      if (errorCode != PurchasesErrorCode.purchaseCancelledError) {
-        // Log or handle error
-      }
-      return state;
-    } catch (_) {
-      return state;
+      final customerInfo = await _gateway.restorePurchases();
+      final unlocked = _updateFromCustomerInfo(customerInfo);
+      return ProActionResult(
+        unlocked: unlocked,
+        message: unlocked
+            ? 'Pro entitlement restored!'
+            : 'No active Pro purchase found for this store account.',
+      );
+    } catch (e, st) {
+      _logger?.error(
+        'ProUserNotifier',
+        'Restore purchases failed',
+        error: e,
+        stackTrace: st,
+      );
+      return ProActionResult(
+        unlocked: state,
+        message: 'Could not restore store purchases. Check your connection.',
+      );
     }
   }
 
   /// Restores previous App Store / Google Play purchases.
   Future<bool> restorePurchases() async {
-    try {
-      final customerInfo = await Purchases.restorePurchases();
-      return _updateFromCustomerInfo(customerInfo);
-    } catch (_) {
-      return state;
-    }
+    final res = await restorePurchasesDetailed();
+    return res.unlocked;
   }
 
   /// Debug or test override to toggle Pro status with persistence.
@@ -195,7 +474,9 @@ class ProUserNotifier extends StateNotifier<bool> {
 }
 
 final isProUserProvider = StateNotifierProvider<ProUserNotifier, bool>((ref) {
-  return ProUserNotifier();
+  return ProUserNotifier(
+    logger: ref.watch(diagnosticLogServiceProvider),
+  );
 });
 
 /// Helper defining non-hostile free vs Pro feature gating rules.

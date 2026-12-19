@@ -191,6 +191,53 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
     );
   }
 
+  Future<int> updateBookAudioPath(String id, String? audioPath) {
+    return (update(books)..where((t) => t.id.equals(id))).write(
+      BooksCompanion(
+        audioPath: Value(audioPath),
+        updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
+      ),
+    );
+  }
+
+  /// Marks a lent-out book as returned by clearing lending metadata and applying [returnedStatus].
+  Future<int> markBookReturned(
+    String id, {
+    String returnedStatus = 'tbr',
+  }) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final existing = await getBookById(id);
+    final finishedAt = returnedStatus == 'finished'
+        ? (existing?.finishedAt ?? now)
+        : existing?.finishedAt;
+    return (update(books)..where((t) => t.id.equals(id))).write(
+      BooksCompanion(
+        status: Value(returnedStatus),
+        lentAt: const Value(null),
+        remindAfterDays: const Value(null),
+        finishedAt: Value(finishedAt),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
+  /// Updates a book's reading [status], recording [lastReadAt] / [finishedAt] appropriately.
+  Future<int> updateBookStatus(String id, String status) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final existing = await getBookById(id);
+    final finishedAt = status == 'finished'
+        ? (existing?.finishedAt ?? now)
+        : existing?.finishedAt;
+    return (update(books)..where((t) => t.id.equals(id))).write(
+      BooksCompanion(
+        status: Value(status),
+        finishedAt: Value(finishedAt),
+        lastReadAt: status == 'reading' ? Value(now) : Value(existing?.lastReadAt),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
   Future<int> updateBookLastReadPage(String id, int page) {
     final now = DateTime.now().millisecondsSinceEpoch;
     return (update(books)..where((t) => t.id.equals(id))).write(

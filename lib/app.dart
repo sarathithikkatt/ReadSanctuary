@@ -1,20 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/theme/app_theme.dart';
+import 'data/services/revenuecat_service.dart';
 import 'presentation/screens/bookshelf/bookshelf_screen.dart';
 import 'presentation/screens/settings_backup/settings_backup_screen.dart';
 import 'presentation/screens/stats/stats_screen.dart';
 
 /// Root application widget configuring navigation tabs, state persistence, and Material 3 theme.
-class ReadSanctuaryApp extends StatefulWidget {
+class ReadSanctuaryApp extends ConsumerStatefulWidget {
   const ReadSanctuaryApp({super.key});
 
   @override
-  State<ReadSanctuaryApp> createState() => _ReadSanctuaryAppState();
+  ConsumerState<ReadSanctuaryApp> createState() => _ReadSanctuaryAppState();
 }
 
-class _ReadSanctuaryAppState extends State<ReadSanctuaryApp> {
+class _ReadSanctuaryAppState extends ConsumerState<ReadSanctuaryApp> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(
+      () => ref.read(isProUserProvider.notifier).initializeFromEnvironment(),
+    );
+  }
 
   static const _screens = [
     BookshelfScreen(),

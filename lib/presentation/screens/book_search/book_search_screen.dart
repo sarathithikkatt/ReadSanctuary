@@ -14,6 +14,7 @@ import '../../../data/remote/book_lookup_service.dart';
 import '../../../data/remote/free_book_service.dart';
 import '../../../domain/models/book_metadata.dart';
 import '../epub_reader/epub_reader_screen.dart';
+import '../opds_browser/opds_browser_screen.dart';
 import '../pdf_reader/pdf_reader_screen.dart';
 
 /// Screen allowing users to search books across multiple sources (OpenLibrary,
@@ -525,6 +526,16 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
                   onSelected: (val) {
                     setState(() => _filterFreeOnly = val);
                   },
+                ),
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: const Icon(Icons.rss_feed, size: 16),
+                  label: const Text('OPDS / Calibre Server'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const OpdsBrowserScreen(),
+                    ),
+                  ),
                 ),
               ],
             ),
