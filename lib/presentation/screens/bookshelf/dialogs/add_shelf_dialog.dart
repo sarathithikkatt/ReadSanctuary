@@ -72,12 +72,15 @@ class _AddShelfDialogState extends State<AddShelfDialog> {
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _woodTheme,
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Wood Style'),
               items: ShelfWoodTheme.all
                   .map((theme) => DropdownMenuItem(
                         value: theme.id,
                         child: Text(
-                            '${theme.name} (${theme.description.split(' ').first})'),
+                          '${theme.name} (${theme.description.split(' ').first})',
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ))
                   .toList(),
               onChanged: (val) {
@@ -87,6 +90,7 @@ class _AddShelfDialogState extends State<AddShelfDialog> {
             const SizedBox(height: 16),
             DropdownButtonFormField<String>(
               value: _wallTheme,
+              isExpanded: true,
               decoration:
                   const InputDecoration(labelText: 'Wall Background Theme'),
               items: ShelfWallTheme.all
@@ -106,7 +110,12 @@ class _AddShelfDialogState extends State<AddShelfDialog> {
                                     color: Colors.grey.shade400, width: 0.5),
                               ),
                             ),
-                            Text(theme.name),
+                            Flexible(
+                              child: Text(
+                                theme.name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
                           ],
                         ),
                       ))

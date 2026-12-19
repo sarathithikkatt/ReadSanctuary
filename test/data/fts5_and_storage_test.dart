@@ -18,7 +18,8 @@ void main() {
   });
 
   group('Phase 2: Drift SQLite + FTS5 Verification Tests', () {
-    test('FTS5 triggers keep books_fts in sync on insert, update, and note creation',
+    test(
+        'FTS5 triggers keep books_fts in sync on insert, update, and note creation',
         () async {
       final now = DateTime.now().millisecondsSinceEpoch;
 
@@ -70,7 +71,8 @@ void main() {
           id: 'note-1',
           bookId: 'book-1',
           noteType: 'quote',
-          content: 'There are three things all wise men fear: the sea in storm.',
+          content:
+              'There are three things all wise men fear: the sea in storm.',
           createdAt: now,
         ),
       );
@@ -82,18 +84,20 @@ void main() {
       // 4. Soft-delete book
       await db.bookDao.softDeleteBook('book-1');
       results = await db.bookDao.searchBooksFts('Wise');
-      expect(results, isEmpty, reason: 'Soft-deleted books must not appear in FTS search');
+      expect(results, isEmpty,
+          reason: 'Soft-deleted books must not appear in FTS search');
 
       // 5. Hard delete book
       await db.bookDao.deleteBook('book-1');
-      final ftsRows = await db
-          .customSelect('SELECT * FROM books_fts WHERE book_id = ?',
-              variables: [Variable.withString('book-1')])
-          .get();
-      expect(ftsRows, isEmpty, reason: 'AFTER DELETE trigger must clean up books_fts');
+      final ftsRows = await db.customSelect(
+          'SELECT * FROM books_fts WHERE book_id = ?',
+          variables: [Variable.withString('book-1')]).get();
+      expect(ftsRows, isEmpty,
+          reason: 'AFTER DELETE trigger must clean up books_fts');
     });
 
-    test('High-Volume Benchmark: 2,000+ mock books search completes in under 15ms',
+    test(
+        'High-Volume Benchmark: 2,000+ mock books search completes in under 15ms',
         () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       final mockBooks = <Insertable<Book>>[];
@@ -125,7 +129,8 @@ void main() {
       await db.bookDao.insertBooks(mockBooks);
 
       // Verify count
-      final count = await db.customSelect('SELECT COUNT(*) AS c FROM books')
+      final count = await db
+          .customSelect('SELECT COUNT(*) AS c FROM books')
           .map((row) => row.read<int>('c'))
           .getSingle();
       expect(count, 2050);
@@ -142,7 +147,8 @@ void main() {
 
       // Acceptance criterion: under 15ms
       expect(elapsedMs, lessThan(15),
-          reason: 'FTS5 search took ${elapsedMs}ms, which should be under 15ms');
+          reason:
+              'FTS5 search took ${elapsedMs}ms, which should be under 15ms');
     });
 
     test(

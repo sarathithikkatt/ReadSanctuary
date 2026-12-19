@@ -11,7 +11,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('ShelfHomeWidgetView Widget Tests', () {
-    testWidgets('renders empty state correctly with title and ReadSanctuary branding',
+    testWidgets(
+        'renders empty state correctly with title and ReadSanctuary branding',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(

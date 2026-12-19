@@ -45,7 +45,7 @@ abstract final class ShelfThemeDialogs {
   }) async {
     final selected = await showDialog<String>(
       context: context,
-      builder: (context) => SimpleDialog(
+      builder: (dialogContext) => SimpleDialog(
         title: const Text('Choose Background Theme'),
         children: ShelfWallTheme.all.map((theme) {
           final isLocked =
@@ -54,10 +54,12 @@ abstract final class ShelfThemeDialogs {
           return SimpleDialogOption(
             onPressed: () {
               if (isLocked) {
-                Navigator.of(context).pop();
-                ProPaywallSheet.show(context, 'Wall Theme "${theme.name}"');
+                Navigator.of(dialogContext).pop();
+                if (context.mounted) {
+                  ProPaywallSheet.show(context, 'Wall Theme "${theme.name}"');
+                }
               } else {
-                Navigator.of(context).pop(theme.id);
+                Navigator.of(dialogContext).pop(theme.id);
               }
             },
             child: ListTile(
@@ -116,7 +118,7 @@ abstract final class ShelfThemeDialogs {
   }) async {
     return showDialog<String>(
       context: context,
-      builder: (context) => SimpleDialog(
+      builder: (dialogContext) => SimpleDialog(
         title: const Text('Shelf Lighting Overlay'),
         children: ShelfLightingStyle.values.map((style) {
           final isLocked =
@@ -125,10 +127,13 @@ abstract final class ShelfThemeDialogs {
           return SimpleDialogOption(
             onPressed: () {
               if (isLocked) {
-                Navigator.of(context).pop();
-                ProPaywallSheet.show(context, 'Shelf Lighting "${style.name}"');
+                Navigator.of(dialogContext).pop();
+                if (context.mounted) {
+                  ProPaywallSheet.show(
+                      context, 'Shelf Lighting "${style.name}"');
+                }
               } else {
-                Navigator.of(context).pop(style.id);
+                Navigator.of(dialogContext).pop(style.id);
               }
             },
             child: ListTile(

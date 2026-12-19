@@ -27,7 +27,9 @@ void main() {
     await db.close();
   });
 
-  test('v2 .rsbk round-trip preserves all 5 Schema v7 fields across LWW smart merge', () async {
+  test(
+      'v2 .rsbk round-trip preserves all 5 Schema v7 fields across LWW smart merge',
+      () async {
     final now = DateTime.now().millisecondsSinceEpoch;
     final lentAt = now - 86400000;
 
@@ -89,7 +91,9 @@ void main() {
     expect(restored.remindAfterDays, 21);
   });
 
-  test('fixture v1 .rsbk imports cleanly with all 5 Schema v7 columns defaulted to null', () async {
+  test(
+      'fixture v1 .rsbk imports cleanly with all 5 Schema v7 columns defaulted to null',
+      () async {
     final v1Fixture = {
       'schema_version': 1,
       'app_version': '1.1.0',

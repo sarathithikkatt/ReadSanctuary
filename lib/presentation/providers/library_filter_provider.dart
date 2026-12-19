@@ -127,7 +127,8 @@ class LibraryFilterNotifier extends StateNotifier<LibraryFilterState> {
   }
 
   void setSortBy(LibrarySortField sortBy, {bool? ascending}) {
-    final asc = ascending ?? (state.sortBy == sortBy ? !state.ascending : false);
+    final asc =
+        ascending ?? (state.sortBy == sortBy ? !state.ascending : false);
     state = state.copyWith(sortBy: sortBy, ascending: asc);
     _savePreferences();
   }

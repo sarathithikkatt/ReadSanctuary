@@ -69,8 +69,7 @@ class CustomChallengesSection extends ConsumerWidget {
                   ),
                 )
                 .toList();
-            final cycleEntities =
-                readCycles.map((c) => c.toEntity()).toList();
+            final cycleEntities = readCycles.map((c) => c.toEntity()).toList();
 
             return Container(
               padding: const EdgeInsets.all(16),
@@ -82,28 +81,35 @@ class CustomChallengesSection extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Wrap(
-                    alignment: WrapAlignment.spaceBetween,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      const Text(
-                        'Custom Reading Challenges',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        const Text(
+                          'Custom Reading Challenges',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
-                      ),
-                      TextButton.icon(
-                        icon: const Icon(Icons.add_task, size: 18),
-                        label: const Text('New Challenge'),
-                        onPressed: () => _showChallengeDialog(
-                          context,
-                          sessionDao: sessionDao,
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          icon: const Icon(Icons.add_task, size: 18),
+                          label: const Text('New Challenge'),
+                          onPressed: () => _showChallengeDialog(
+                            context,
+                            sessionDao: sessionDao,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
                   if (challenges.isEmpty)
@@ -281,8 +287,10 @@ class CustomChallengesSection extends ConsumerWidget {
                       border: OutlineInputBorder(),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 'books', child: Text('Books Completed')),
-                      DropdownMenuItem(value: 'pages', child: Text('Pages Read')),
+                      DropdownMenuItem(
+                          value: 'books', child: Text('Books Completed')),
+                      DropdownMenuItem(
+                          value: 'pages', child: Text('Pages Read')),
                       DropdownMenuItem(
                         value: 'minutes',
                         child: Text('Minutes Read / Listened'),

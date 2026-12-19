@@ -32,7 +32,8 @@ class MockMetadataSource implements BookMetadataSource {
   }
 
   @override
-  Future<List<BookMetadata>> searchByQuery(String query, {int limit = 20}) async {
+  Future<List<BookMetadata>> searchByQuery(String query,
+      {int limit = 20}) async {
     if (onSearchByQuery != null) {
       return onSearchByQuery!(query, limit);
     }
@@ -85,7 +86,8 @@ void main() {
         displayName: 'Google Books',
         priority: 10,
         onFetchByIsbn: (isbn) async {
-          throw const RateLimitFailure('Google Books rate limit exceeded (HTTP 429)');
+          throw const RateLimitFailure(
+              'Google Books rate limit exceeded (HTTP 429)');
         },
       );
 
@@ -102,7 +104,8 @@ void main() {
         },
       );
 
-      final aggregator = MetadataAggregatorService(sources: [primary, secondary]);
+      final aggregator =
+          MetadataAggregatorService(sources: [primary, secondary]);
       final result = await aggregator.lookupByIsbn(testIsbn);
 
       expect(result, isNotNull);
@@ -132,7 +135,8 @@ void main() {
         },
       );
 
-      final aggregator = MetadataAggregatorService(sources: [primary, secondary]);
+      final aggregator =
+          MetadataAggregatorService(sources: [primary, secondary]);
       final result = await aggregator.lookupByIsbn(testIsbn);
 
       expect(result, isNotNull);
@@ -170,7 +174,8 @@ void main() {
         },
       );
 
-      final aggregator = MetadataAggregatorService(sources: [primary, secondary]);
+      final aggregator =
+          MetadataAggregatorService(sources: [primary, secondary]);
       final result = await aggregator.lookupByIsbn(testIsbn, enrich: true);
 
       expect(result, isNotNull);
@@ -182,7 +187,8 @@ void main() {
       expect(result.publisher, 'Doubleday');
     });
 
-    test('Returns null gracefully if all sources fail or return null', () async {
+    test('Returns null gracefully if all sources fail or return null',
+        () async {
       final primary = MockMetadataSource(
         sourceId: 'primary',
         displayName: 'Primary',
@@ -197,13 +203,15 @@ void main() {
         onFetchByIsbn: (isbn) async => null,
       );
 
-      final aggregator = MetadataAggregatorService(sources: [primary, secondary]);
+      final aggregator =
+          MetadataAggregatorService(sources: [primary, secondary]);
       final result = await aggregator.lookupByIsbn(testIsbn);
 
       expect(result, isNull);
     });
 
-    test('search() falls back to secondary when primary throws or returns empty',
+    test(
+        'search() falls back to secondary when primary throws or returns empty',
         () async {
       final primary = MockMetadataSource(
         sourceId: 'primary',
@@ -223,7 +231,8 @@ void main() {
         },
       );
 
-      final aggregator = MetadataAggregatorService(sources: [primary, secondary]);
+      final aggregator =
+          MetadataAggregatorService(sources: [primary, secondary]);
       final results = await aggregator.search('Isaac Asimov');
 
       expect(results.length, 1);

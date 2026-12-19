@@ -32,7 +32,8 @@ class BackupDeserializer {
     try {
       final decoded = jsonDecode(jsonString);
       if (decoded is! Map<String, dynamic>) {
-        throw const BackupFailure('Root of backup JSON must be a key-value object.');
+        throw const BackupFailure(
+            'Root of backup JSON must be a key-value object.');
       }
       jsonMap = decoded;
     } catch (e) {
@@ -41,7 +42,8 @@ class BackupDeserializer {
     }
 
     // 4. Validate schema version and data payload
-    if (!jsonMap.containsKey('schema_version') || !jsonMap.containsKey('data')) {
+    if (!jsonMap.containsKey('schema_version') ||
+        !jsonMap.containsKey('data')) {
       throw const BackupFailure(
           'Missing required backup metadata fields (schema_version or data).');
     }

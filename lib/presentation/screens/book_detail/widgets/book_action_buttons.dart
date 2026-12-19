@@ -33,6 +33,7 @@ class BookActionButtons extends ConsumerWidget {
     final authors = Formatters.parseAuthors(book.authors);
     final author = authors.isNotEmpty ? authors.first : null;
 
+    var progressDialogOpen = true;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -45,7 +46,8 @@ class BookActionButtons extends ConsumerWidget {
               children: [
                 CircularProgressIndicator(),
                 SizedBox(height: 16),
-                Text('Searching Standard Ebooks, Internet Archive & Gutenberg...'),
+                Text(
+                    'Searching Standard Ebooks, Internet Archive & Gutenberg...'),
               ],
             ),
           ),
@@ -57,7 +59,10 @@ class BookActionButtons extends ConsumerWidget {
       final freePdfUrl =
           await freeBookService.findFreePdfForBook(book.title, author: author);
 
-      if (context.mounted) Navigator.of(context).pop(); // dismiss search dialog
+      if (progressDialogOpen && context.mounted) {
+        progressDialogOpen = false;
+        Navigator.of(context).pop(); // dismiss search dialog
+      }
 
       if (freePdfUrl != null && context.mounted) {
         // Confirm download
@@ -85,6 +90,7 @@ class BookActionButtons extends ConsumerWidget {
           double progress = 0.0;
           StateSetter? dialogSetState;
 
+          progressDialogOpen = true;
           showDialog(
             context: context,
             barrierDismissible: false,
@@ -96,7 +102,8 @@ class BookActionButtons extends ConsumerWidget {
                   content: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      LinearProgressIndicator(value: progress > 0 ? progress : null),
+                      LinearProgressIndicator(
+                          value: progress > 0 ? progress : null),
                       const SizedBox(height: 12),
                       Text(progress > 0
                           ? '${(progress * 100).toStringAsFixed(0)}%'
@@ -120,7 +127,10 @@ class BookActionButtons extends ConsumerWidget {
             },
           );
 
-          if (context.mounted) Navigator.of(context).pop(); // dismiss download dialog
+          if (progressDialogOpen && context.mounted) {
+            progressDialogOpen = false;
+            Navigator.of(context).pop(); // dismiss download dialog
+          }
 
           final db = ref.read(appDatabaseProvider);
           await db.bookDao.updateBookPdf(book.id, localPdfPath);
@@ -143,9 +153,13 @@ class BookActionButtons extends ConsumerWidget {
         );
       }
     } catch (e) {
-      if (context.mounted) {
+      if (progressDialogOpen && context.mounted) {
+        progressDialogOpen = false;
         Navigator.of(context).pop();
-        final errorMsg = e.toString().contains('401') || e.toString().contains('403')
+      }
+      if (context.mounted) {
+        final errorMsg = e.toString().contains('401') ||
+                e.toString().contains('403')
             ? 'This title is restricted by the archive (borrow-only). You can upload your own PDF/EPUB anytime!'
             : 'Download error: $e';
         messenger.showSnackBar(SnackBar(content: Text(errorMsg)));
@@ -171,7 +185,8 @@ class BookActionButtons extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Remove PDF'),
-        content: const Text('Are you sure you want to remove the attached PDF from this book?'),
+        content: const Text(
+            'Are you sure you want to remove the attached PDF from this book?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -197,7 +212,8 @@ class BookActionButtons extends ConsumerWidget {
     }
   }
 
-  Future<void> _handleUploadAudiobook(BuildContext context, WidgetRef ref) async {
+  Future<void> _handleUploadAudiobook(
+      BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     final storage = ref.read(imageStorageHelperProvider);
     final path = await storage.pickAndSaveAudiobook(bookId: book.id);
@@ -206,13 +222,15 @@ class BookActionButtons extends ConsumerWidget {
       await db.bookDao.updateBookAudioPath(book.id, path);
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Audiobook file attached! Tap Listen & Timer to play 🎧'),
+          content:
+              Text('Audiobook file attached! Tap Listen & Timer to play 🎧'),
         ),
       );
     }
   }
 
-  Future<void> _handleRemoveAudiobook(BuildContext context, WidgetRef ref) async {
+  Future<void> _handleRemoveAudiobook(
+      BuildContext context, WidgetRef ref) async {
     final db = ref.read(appDatabaseProvider);
     await db.bookDao.updateBookAudioPath(book.id, null);
     if (context.mounted) {
@@ -265,8 +283,7 @@ class BookActionButtons extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hasFile = book.pdfPath != null && book.pdfPath!.isNotEmpty;
     final hasAudio = book.audioPath != null && book.audioPath!.isNotEmpty;
-    final isAudiobook =
-        book.format.toLowerCase() == BookFormat.audiobook.id;
+    final isAudiobook = book.format.toLowerCase() == BookFormat.audiobook.id;
     final isEpub = hasFile &&
         (book.pdfPath!.toLowerCase().endsWith('.epub') ||
             book.pdfPath!.toLowerCase().endsWith('.epub3'));
@@ -294,9 +311,7 @@ class BookActionButtons extends ConsumerWidget {
                     size: 20,
                   ),
                   label: Text(
-                    hasAudio
-                        ? 'Listen & Sleep Timer'
-                        : 'Attach Audiobook File',
+                    hasAudio ? 'Listen & Sleep Timer' : 'Attach Audiobook File',
                     style: const TextStyle(
                         fontWeight: FontWeight.bold, fontSize: 14),
                   ),
@@ -363,9 +378,11 @@ class BookActionButtons extends ConsumerWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 13),
                   ),
-                  icon: Icon(isEpub ? Icons.auto_stories : Icons.picture_as_pdf, size: 20),
+                  icon: Icon(isEpub ? Icons.auto_stories : Icons.picture_as_pdf,
+                      size: 20),
                   label: Text(
                     isEpub
                         ? (book.lastReadPage > 1
@@ -374,7 +391,8 @@ class BookActionButtons extends ConsumerWidget {
                         : (book.lastReadPage > 1
                             ? 'Read PDF (Resume Page ${book.lastReadPage})'
                             : 'Read Book (PDF)'),
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 14),
                   ),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
@@ -395,7 +413,8 @@ class BookActionButtons extends ConsumerWidget {
                 child: PopupMenuButton<String>(
                   icon: const Icon(Icons.more_vert, size: 20),
                   tooltip: isEpub ? 'eBook Options' : 'PDF Options',
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                   onSelected: (val) {
                     if (val == 'replace') {
                       _handleUploadPdf(context, ref);
@@ -419,181 +438,13 @@ class BookActionButtons extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           // Row 2: Primary reading actions
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6B1D2F),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  ),
-                  icon: const Icon(Icons.timer_outlined, size: 18),
-                  label: const Text(
-                    'Read Timer',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ReadingTimerScreen(book: book),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: Colors.black.withOpacity(0.12)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  ),
-                  icon: const Icon(Icons.document_scanner_outlined, size: 18),
-                  label: const Text(
-                    'Quote OCR',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => OcrQuoteScanner(
-                        bookId: book.id,
-                        bookTitle: book.title,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _buildTimerAndOcrRow(context, timerIcon: Icons.timer_outlined),
           const SizedBox(height: 8),
           // Row 3: Physical spine and cover personalization
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: Colors.black.withOpacity(0.1)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  ),
-                  icon: const Icon(Icons.crop, size: 16),
-                  label: const Text(
-                    'Crop Spine',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                  ),
-                  onPressed: () => _handleCropSpine(context, ref),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: Colors.black.withOpacity(0.1)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  ),
-                  icon: const Icon(Icons.flip_to_back, size: 16),
-                  label: const Text(
-                    'Set Back Cover',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                  ),
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final picker = ImagePicker();
-                    final picked = await picker.pickImage(source: ImageSource.gallery);
-                    if (picked != null) {
-                      final storage = ref.read(imageStorageHelperProvider);
-                      final bytes = await File(picked.path).readAsBytes();
-                      final relPath = await storage.saveCoverBytes(
-                        bytes,
-                        filename: 'back_${book.id}.jpg',
-                      );
-                      final db = ref.read(appDatabaseProvider);
-                      await db.bookDao.updateBook(
-                        book.copyWith(
-                          backCoverPath: drift.Value(relPath),
-                          updatedAt: DateTime.now().millisecondsSinceEpoch,
-                        ),
-                      );
-                      messenger.showSnackBar(
-                        const SnackBar(content: Text('Back cover updated! 🎨')),
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
+          _buildPersonalizationRow(context, ref),
         ] else ...[
           // Row 1: Focus reading & OCR quotes
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6B1D2F),
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  ),
-                  icon: const Icon(Icons.play_arrow, size: 18),
-                  label: const Text(
-                    'Read Timer',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ReadingTimerScreen(book: book),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 3,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: Colors.black.withOpacity(0.12)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                  ),
-                  icon: const Icon(Icons.document_scanner_outlined, size: 18),
-                  label: const Text(
-                    'Quote OCR',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => OcrQuoteScanner(
-                        bookId: book.id,
-                        bookTitle: book.title,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _buildTimerAndOcrRow(context, timerIcon: Icons.play_arrow),
           const SizedBox(height: 10),
           // Row 2: Digital copy options
           Row(
@@ -603,15 +454,18 @@ class BookActionButtons extends ConsumerWidget {
                   style: OutlinedButton.styleFrom(
                     backgroundColor: Colors.white,
                     side: BorderSide(color: Colors.black.withOpacity(0.12)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 11),
                   ),
                   icon: const Icon(Icons.download_outlined, size: 16),
                   label: const Text(
                     'Find Free PDF',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                   onPressed: () => _handleFindFreePdf(context, ref),
                 ),
@@ -622,15 +476,18 @@ class BookActionButtons extends ConsumerWidget {
                   style: OutlinedButton.styleFrom(
                     backgroundColor: Colors.white,
                     side: BorderSide(color: Colors.black.withOpacity(0.12)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 11),
                   ),
                   icon: const Icon(Icons.upload_file_outlined, size: 16),
                   label: const Text(
                     'Upload PDF',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    style:
+                        TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                   onPressed: () => _handleUploadPdf(context, ref),
                 ),
@@ -639,70 +496,143 @@ class BookActionButtons extends ConsumerWidget {
           ),
           const SizedBox(height: 8),
           // Row 3: Physical spine and cover personalization
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: Colors.black.withOpacity(0.1)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  ),
-                  icon: const Icon(Icons.crop, size: 16),
-                  label: const Text(
-                    'Crop Spine',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                  ),
-                  onPressed: () => _handleCropSpine(context, ref),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: Colors.black.withOpacity(0.1)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  ),
-                  icon: const Icon(Icons.flip_to_back, size: 16),
-                  label: const Text(
-                    'Set Back Cover',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                  ),
-                  onPressed: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    final picker = ImagePicker();
-                    final picked = await picker.pickImage(source: ImageSource.gallery);
-                    if (picked != null) {
-                      final storage = ref.read(imageStorageHelperProvider);
-                      final bytes = await File(picked.path).readAsBytes();
-                      final relPath = await storage.saveCoverBytes(
-                        bytes,
-                        filename: 'back_${book.id}.jpg',
-                      );
-                      final db = ref.read(appDatabaseProvider);
-                      await db.bookDao.updateBook(
-                        book.copyWith(
-                          backCoverPath: drift.Value(relPath),
-                          updatedAt: DateTime.now().millisecondsSinceEpoch,
-                        ),
-                      );
-                      messenger.showSnackBar(
-                        const SnackBar(content: Text('Back cover updated! 🎨')),
-                      );
-                    }
-                  },
-                ),
-              ),
-            ],
-          ),
+          _buildPersonalizationRow(context, ref),
         ],
+      ],
+    );
+  }
+
+  Future<void> _handleSetBackCover(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery);
+    if (picked == null) return;
+
+    final storage = ref.read(imageStorageHelperProvider);
+    final bytes = await File(picked.path).readAsBytes();
+    final relPath = await storage.saveCoverBytes(
+      bytes,
+      filename: 'back_${book.id}.jpg',
+    );
+    final db = ref.read(appDatabaseProvider);
+    await db.bookDao.updateBook(
+      book.copyWith(
+        backCoverPath: drift.Value(relPath),
+        updatedAt: DateTime.now().millisecondsSinceEpoch,
+      ),
+    );
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Back cover updated! 🎨')),
+    );
+  }
+
+  Widget _buildTimerAndOcrRow(
+    BuildContext context, {
+    required IconData timerIcon,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF6B1D2F),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            ),
+            icon: Icon(timerIcon, size: 18),
+            label: const Text(
+              'Read Timer',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ReadingTimerScreen(book: book),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: BorderSide(color: Colors.black.withOpacity(0.12)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            ),
+            icon: const Icon(Icons.document_scanner_outlined, size: 18),
+            label: const Text(
+              'Quote OCR',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => OcrQuoteScanner(
+                  bookId: book.id,
+                  bookTitle: book.title,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPersonalizationRow(BuildContext context, WidgetRef ref) {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: BorderSide(color: Colors.black.withOpacity(0.1)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            ),
+            icon: const Icon(Icons.crop, size: 16),
+            label: const Text(
+              'Crop Spine',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            ),
+            onPressed: () => _handleCropSpine(context, ref),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              backgroundColor: Colors.white,
+              side: BorderSide(color: Colors.black.withOpacity(0.1)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            ),
+            icon: const Icon(Icons.flip_to_back, size: 16),
+            label: const Text(
+              'Set Back Cover',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            ),
+            onPressed: () => _handleSetBackCover(context, ref),
+          ),
+        ),
       ],
     );
   }

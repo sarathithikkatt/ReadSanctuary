@@ -132,7 +132,8 @@ abstract final class LargeLibrarySeeder {
       shelfCompanions.add(
         ShelvesCompanion.insert(
           id: 'stress-shelf-${s + 1}',
-          name: 'Archive Wing ${s + 1}: ${_adjectives[s % _adjectives.length]} Collection',
+          name:
+              'Archive Wing ${s + 1}: ${_adjectives[s % _adjectives.length]} Collection',
           woodThemeId: Value(woodIds[s % woodIds.length]),
           wallThemeId: Value(wallIds[s % wallIds.length]),
           sortOrder: s,
@@ -161,8 +162,7 @@ abstract final class LargeLibrarySeeder {
       final seriesIndex = ((i % 4) + 1) * 0.5;
       final isAudiobook = format == BookFormat.audiobook.id;
       final totalMinutes = isAudiobook ? 420 + (i % 10) * 60 : null;
-      final listenedMinutes =
-          isAudiobook ? (totalMinutes! ~/ 2) : null;
+      final listenedMinutes = isAudiobook ? (totalMinutes! ~/ 2) : null;
       final timestamp = baseTime + i * 100;
       final bookId = 'stress-book-${i + 1}';
 

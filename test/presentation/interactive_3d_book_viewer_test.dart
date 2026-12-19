@@ -104,7 +104,8 @@ void main() {
       expect(find.byType(Interactive3dBookViewer), findsOneWidget);
     });
 
-    testWidgets('Showcase controls: Auto-Orbit toggles turntable and interaction hint renders',
+    testWidgets(
+        'Showcase controls: Auto-Orbit toggles turntable and interaction hint renders',
         (tester) async {
       await tester.pumpWidget(
         const ProviderScope(
@@ -136,7 +137,8 @@ void main() {
   });
 
   group('BookSpine25DWidget and BookCoverTiltWidget LongPress Tests', () {
-    testWidgets('BookSpine25DWidget fires onLongPress callback', (tester) async {
+    testWidgets('BookSpine25DWidget fires onLongPress callback',
+        (tester) async {
       bool longPressed = false;
 
       await tester.pumpWidget(
@@ -161,7 +163,8 @@ void main() {
       expect(longPressed, isTrue);
     });
 
-    testWidgets('BookCoverTiltWidget fires onLongPress callback', (tester) async {
+    testWidgets('BookCoverTiltWidget fires onLongPress callback',
+        (tester) async {
       bool longPressed = false;
 
       await tester.pumpWidget(

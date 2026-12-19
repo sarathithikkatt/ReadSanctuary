@@ -26,7 +26,9 @@ void main() {
   });
 
   group('OfflineVoucherVerifier (Ed25519) Tests', () {
-    test('accepts valid signed lifetime and future-dated vouchers and returns VoucherPayload', () async {
+    test(
+        'accepts valid signed lifetime and future-dated vouchers and returns VoucherPayload',
+        () async {
       final lifetimeToken = await OfflineVoucherVerifier.signPayload(
         const VoucherPayload(
           id: 'club-grant-01',
@@ -73,7 +75,8 @@ void main() {
       expect(await verifier.verify(tampered), isNull);
     });
 
-    test('rejects tokens signed with wrong private key or corrupted signatures', () async {
+    test('rejects tokens signed with wrong private key or corrupted signatures',
+        () async {
       final wrongKeyToken = await OfflineVoucherVerifier.signPayload(
         const VoucherPayload(id: 'v-wrong', tier: 'pro'),
         wrongKeyPair,
@@ -92,7 +95,8 @@ void main() {
       expect(await verifier.verify('${parts[0]}.${parts[1]}.$badSig'), isNull);
     });
 
-    test('rejects malformed strings and legacy hardcoded promo patterns', () async {
+    test('rejects malformed strings and legacy hardcoded promo patterns',
+        () async {
       for (final bad in [
         '',
         'GIFT-READSANCTUARY',
@@ -107,9 +111,10 @@ void main() {
     });
 
     test('rejects expired timestamps (exp < now)', () async {
-      final expiredSec =
-          fixedNow.subtract(const Duration(seconds: 1)).millisecondsSinceEpoch ~/
-              1000;
+      final expiredSec = fixedNow
+              .subtract(const Duration(seconds: 1))
+              .millisecondsSinceEpoch ~/
+          1000;
       final expiredToken = await OfflineVoucherVerifier.signPayload(
         VoucherPayload(id: 'expired-1', tier: 'pro', exp: expiredSec),
         testKeyPair,

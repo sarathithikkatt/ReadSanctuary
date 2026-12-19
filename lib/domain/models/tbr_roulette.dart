@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'reading_challenge_progress.dart';
+
 /// Length brackets supported by the TBR Pick-Next Roulette.
 enum TbrLengthBucket {
   any('Any Length'),
@@ -125,7 +127,6 @@ class TbrRouletteHelper {
       'century',
       'austen',
       'dickens',
-      'classic',
     ],
   };
 
@@ -141,13 +142,12 @@ class TbrRouletteHelper {
     return books.where((book) {
       if (book.status.toLowerCase() != 'tbr') return false;
 
-      if (normalizedFormat != 'all' && normalizedFormat.isNotEmpty) {
-        final actual = book.format.toLowerCase();
-        if (normalizedFormat == 'physical') {
-          if (actual != 'paperback' && actual != 'hardcover') return false;
-        } else if (actual != normalizedFormat) {
-          return false;
-        }
+      if (normalizedFormat.isNotEmpty &&
+          !ReadingChallengeProgressHelper.matchesFormat(
+            book.format,
+            normalizedFormat,
+          )) {
+        return false;
       }
 
       if (!criteria.lengthBucket.matches(book.pageCount)) return false;

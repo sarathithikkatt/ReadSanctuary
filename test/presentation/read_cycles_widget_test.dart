@@ -25,7 +25,9 @@ void main() {
   });
 
   group('Reread Cycles UI & YearlyGoalCard Integration', () {
-    testWidgets('Start Reread archives initial finish into ReadCycles without erasing finishedAt', (tester) async {
+    testWidgets(
+        'Start Reread archives initial finish into ReadCycles without erasing finishedAt',
+        (tester) async {
       final originalFinish = DateTime(2025, 3, 14).millisecondsSinceEpoch;
       await db.bookDao.insertBook(
         BooksCompanion.insert(
@@ -87,7 +89,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     });
 
-    testWidgets('YearlyGoalCard counts reread cycles finished in current year', (tester) async {
+    testWidgets('YearlyGoalCard counts reread cycles finished in current year',
+        (tester) async {
       final nowYear = DateTime.now().year;
       final lastYearMs = DateTime(nowYear - 1, 5, 10).millisecondsSinceEpoch;
       final thisYearMs = DateTime(nowYear, 6, 15).millisecondsSinceEpoch;

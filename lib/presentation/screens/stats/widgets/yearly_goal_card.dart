@@ -39,12 +39,11 @@ class YearlyGoalCard extends StatelessWidget {
     );
     final finishedThisYear = summary.totalCompletions;
 
-    final progress = (finishedThisYear / yearlyGoal).clamp(0.0, 1.0);
+    final safeGoal = yearlyGoal > 0 ? yearlyGoal : 1;
+    final progress = (finishedThisYear / safeGoal).clamp(0.0, 1.0);
     final percent = (progress * 100).toInt();
 
     return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(20.0),
         child: Column(

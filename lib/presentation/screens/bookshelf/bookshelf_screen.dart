@@ -80,11 +80,13 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                   style: const TextStyle(fontSize: 15),
                   decoration: InputDecoration(
                     hintText: 'Search title, author, notes...',
-                    hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
+                    hintStyle:
+                        TextStyle(color: Colors.grey.shade500, fontSize: 14),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
                     suffixIcon: IconButton(
                       icon: const Icon(Icons.clear, size: 18),
                       onPressed: () {
@@ -116,7 +118,8 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: Icon(_isSearching ? Icons.search_off : Icons.search, size: 22),
+            icon:
+                Icon(_isSearching ? Icons.search_off : Icons.search, size: 22),
             tooltip: 'Search Library',
             onPressed: () {
               setState(() {
@@ -130,27 +133,31 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
-            icon: Icon(_isGridLibraryMode ? Icons.shelves : Icons.grid_view, size: 22),
-            tooltip: _isGridLibraryMode ? 'View Bookshelf' : 'View Library Grid',
+            icon: Icon(_isGridLibraryMode ? Icons.shelves : Icons.grid_view,
+                size: 22),
+            tooltip:
+                _isGridLibraryMode ? 'View Bookshelf' : 'View Library Grid',
             onPressed: () =>
                 setState(() => _isGridLibraryMode = !_isGridLibraryMode),
           ),
           if (!_isGridLibraryMode)
             IconButton(
               visualDensity: VisualDensity.compact,
-              icon: Icon(_isReorderMode ? Icons.done : Icons.swap_horiz, size: 22),
-              tooltip: _isReorderMode ? 'Done Reordering' : 'Reorder Books & Props',
+              icon: Icon(_isReorderMode ? Icons.done : Icons.swap_horiz,
+                  size: 22),
+              tooltip:
+                  _isReorderMode ? 'Done Reordering' : 'Reorder Books & Props',
               onPressed: () => setState(() => _isReorderMode = !_isReorderMode),
             ),
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert, size: 22),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             onSelected: (value) {
               switch (value) {
                 case 'search_free':
                   Navigator.of(context).push(
-                    MaterialPageRoute(
-                        builder: (_) => const BookSearchScreen()),
+                    MaterialPageRoute(builder: (_) => const BookSearchScreen()),
                   );
                   break;
                 case 'opds_sync':
@@ -314,7 +321,8 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                             showCheckmark: false,
                             label: const Text('All Books'),
                             selected: filterState.shelfId == null,
-                            selectedColor: AppColors.primaryBurgundy.withOpacity(0.14),
+                            selectedColor:
+                                AppColors.primaryBurgundy.withOpacity(0.14),
                             side: BorderSide(
                               color: filterState.shelfId == null
                                   ? AppColors.primaryBurgundy.withOpacity(0.4)
@@ -337,7 +345,8 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                                     ? AppColors.primaryBurgundy.withOpacity(0.4)
                                     : Colors.black.withOpacity(0.08),
                               ),
-                              onSelected: (_) => filterNotifier.setShelfId(shelf.id),
+                              onSelected: (_) =>
+                                  filterNotifier.setShelfId(shelf.id),
                             ),
                           ),
                       ],
@@ -363,7 +372,11 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    icon: Icon(filterState.isGridView ? Icons.view_list : Icons.grid_view, size: 20),
+                    icon: Icon(
+                        filterState.isGridView
+                            ? Icons.view_list
+                            : Icons.grid_view,
+                        size: 20),
                     tooltip: filterState.isGridView ? 'List View' : 'Grid View',
                     onPressed: () => filterNotifier.toggleGridView(),
                   ),
@@ -495,7 +508,8 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                     children: [
                       _buildOnboardingCard(context),
                       ShelfEmptyState(
-                        onAddShelf: () => AddShelfDialog.show(context, shelfDao),
+                        onAddShelf: () =>
+                            AddShelfDialog.show(context, shelfDao),
                       ),
                     ],
                   );
@@ -505,8 +519,7 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                 );
               }
 
-              final totalCount =
-                  shelves.length + (showOnboarding ? 1 : 0);
+              final totalCount = shelves.length + (showOnboarding ? 1 : 0);
 
               return ListView.builder(
                 padding: const EdgeInsets.only(bottom: 80.0),

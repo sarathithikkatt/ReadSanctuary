@@ -15,7 +15,9 @@ void main() {
   });
 
   group('Pro Monetization & Ed25519 Offline Voucher Tests', () {
-    test('Redeeming signed Ed25519 voucher unlocks Pro and persists entitlement', () async {
+    test(
+        'Redeeming signed Ed25519 voucher unlocks Pro and persists entitlement',
+        () async {
       final algo = Ed25519();
       final keyPair = await algo.newKeyPair();
       final pubKey = await keyPair.extractPublicKey();
@@ -40,7 +42,8 @@ void main() {
       expect(restoredNotifier.state, isTrue);
     });
 
-    test('Legacy hardcoded promo prefixes and invalid codes are rejected', () async {
+    test('Legacy hardcoded promo prefixes and invalid codes are rejected',
+        () async {
       final notifier = ProUserNotifier();
       expect(await notifier.redeemGiftCode('GIFT-SHELFCRAFT'), isFalse);
       expect(await notifier.redeemGiftCode('GIFT-FRIEND-2026'), isFalse);
@@ -49,7 +52,8 @@ void main() {
       expect(notifier.state, isFalse);
     });
 
-    test('Resetting Pro status clears SharedPreferences and sets state false', () async {
+    test('Resetting Pro status clears SharedPreferences and sets state false',
+        () async {
       final algo = Ed25519();
       final keyPair = await algo.newKeyPair();
       final pubKey = await keyPair.extractPublicKey();
@@ -78,7 +82,8 @@ void main() {
       csvService = CsvImportService();
     });
 
-    test('exportToCsv generates valid CSV and imports back with 100% fidelity', () {
+    test('exportToCsv generates valid CSV and imports back with 100% fidelity',
+        () {
       final books = [
         Book(
           id: 'b1',

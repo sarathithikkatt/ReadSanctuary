@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/book_formats.dart';
 import '../../../../core/utils/formatters.dart';
@@ -124,8 +125,18 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
     super.dispose();
   }
 
+  ImageStorageHelper _resolveStorage() {
+    try {
+      return ProviderScope.containerOf(context, listen: false)
+          .read(imageStorageHelperProvider);
+    } catch (_) {
+      // Fall back for standalone widget tests pumped without ProviderScope.
+      return ImageStorageHelper();
+    }
+  }
+
   Future<void> _resolveImages() async {
-    final storage = ImageStorageHelper();
+    final storage = _resolveStorage();
     if (widget.book.coverPath != null) {
       final abs = await storage.resolveAbsolutePath(widget.book.coverPath!);
       if (mounted) setState(() => _resolvedCoverAbsPath = abs);
@@ -369,7 +380,8 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
                         label: authorsList.isNotEmpty
                             ? 'Interactive 3D view of ${widget.book.title} by ${authorsList.first}'
                             : 'Interactive 3D view of ${widget.book.title}',
-                        hint: 'Drag to rotate 360 degrees, pinch to zoom, or double tap to reset',
+                        hint:
+                            'Drag to rotate 360 degrees, pinch to zoom, or double tap to reset',
                         child: ExcludeSemantics(
                           child: Transform.scale(
                             scale: _scale,
@@ -430,7 +442,8 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
 
               // Interaction Hint
               Padding(
-                padding: const EdgeInsets.only(bottom: 8.0, left: 16.0, right: 16.0),
+                padding:
+                    const EdgeInsets.only(bottom: 8.0, left: 16.0, right: 16.0),
                 child: Text(
                   'Drag to rotate 360° • Pinch to zoom • Double-tap to reset',
                   textAlign: TextAlign.center,
@@ -528,12 +541,30 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
                           icon: const Icon(Icons.upload_file),
                           label: const Text('Upload PDF'),
                           onPressed: () async {
-                            final storage = ImageStorageHelper();
+                            final navigator = Navigator.of(context);
+                            AppDatabase? db;
+                            try {
+                              db = ProviderScope.containerOf(
+                                context,
+                                listen: false,
+                              ).read(appDatabaseProvider);
+                            } catch (_) {
+                              // Ignore when rendered outside ProviderScope.
+                            }
+                            final storage = _resolveStorage();
                             final path = await storage.pickAndSavePdf(
-                                bookId: widget.book.id);
-                            if (path != null && context.mounted) {
-                              Navigator.of(context).pop();
-                              Navigator.of(context).push(
+                              bookId: widget.book.id,
+                            );
+                            if (path == null) return;
+                            if (db != null) {
+                              await db.bookDao.updateBookPdf(
+                                widget.book.id,
+                                path,
+                              );
+                            }
+                            if (mounted) {
+                              navigator.pop();
+                              navigator.push(
                                 MaterialPageRoute(
                                   builder: (_) =>
                                       BookDetailScreen(bookId: widget.book.id),
@@ -600,7 +631,8 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
           child: Container(
             constraints: const BoxConstraints(minHeight: 40.0),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 7.0),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14.0, vertical: 7.0),
             decoration: BoxDecoration(
               color: isActive ? primary : const Color(0xFF2B2F38),
               borderRadius: BorderRadius.circular(20.0),
@@ -658,8 +690,9 @@ class _Interactive3dBookViewerState extends State<Interactive3dBookViewer>
                       : const Color(0xFF252932),
                   borderRadius: BorderRadius.circular(20.0),
                   border: Border.all(
-                    color:
-                        isActive ? Colors.white38 : Colors.white.withOpacity(0.24),
+                    color: isActive
+                        ? Colors.white38
+                        : Colors.white.withOpacity(0.24),
                     width: 1.0,
                   ),
                 ),

@@ -238,7 +238,8 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
 
     final totalPages = periodSessions.fold<int>(
       0,
-      (sum, s) => sum + ((s.endPage - s.startPage) > 0 ? s.endPage - s.startPage : 0),
+      (sum, s) =>
+          sum + ((s.endPage - s.startPage) > 0 ? s.endPage - s.startPage : 0),
     );
     final totalMinutes =
         periodSessions.fold<int>(0, (sum, s) => sum + s.durationSeconds) ~/ 60;

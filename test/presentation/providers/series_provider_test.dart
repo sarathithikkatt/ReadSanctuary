@@ -29,7 +29,9 @@ Book _makeBook({
 
 void main() {
   group('seriesListProvider Tests', () {
-    test('groups by seriesName, sorts fractional indices canonically, computes finishedCount, and skips Finished/DNF for nextUnread', () async {
+    test(
+        'groups by seriesName, sorts fractional indices canonically, computes finishedCount, and skips Finished/DNF for nextUnread',
+        () async {
       final mixedBooks = [
         _makeBook(
           id: 'b-standalone',
@@ -76,7 +78,8 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
-          allBooksStreamProvider.overrideWith((ref) => Stream.value(mixedBooks)),
+          allBooksStreamProvider
+              .overrideWith((ref) => Stream.value(mixedBooks)),
         ],
       );
       addTearDown(container.dispose);
@@ -88,7 +91,8 @@ void main() {
       final groups = result.requireValue;
       // Standalone book with null series must be excluded
       expect(groups.length, 2);
-      expect(groups.map((g) => g.seriesName).toList(), ['Mistborn', 'Stormlight']);
+      expect(
+          groups.map((g) => g.seriesName).toList(), ['Mistborn', 'Stormlight']);
 
       final stormlight = groups[1];
       expect(

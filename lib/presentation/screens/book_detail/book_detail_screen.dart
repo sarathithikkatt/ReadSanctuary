@@ -101,16 +101,20 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
         buffer.writeln('  • Plot: ${book.ratingPlot!.toStringAsFixed(2)} ★');
       }
       if (book.ratingCharacters != null && book.ratingCharacters! > 0) {
-        buffer.writeln('  • Characters: ${book.ratingCharacters!.toStringAsFixed(2)} ★');
+        buffer.writeln(
+            '  • Characters: ${book.ratingCharacters!.toStringAsFixed(2)} ★');
       }
       if (book.ratingWriting != null && book.ratingWriting! > 0) {
-        buffer.writeln('  • Writing: ${book.ratingWriting!.toStringAsFixed(2)} ★');
+        buffer.writeln(
+            '  • Writing: ${book.ratingWriting!.toStringAsFixed(2)} ★');
       }
       if (book.ratingPacing != null && book.ratingPacing! > 0) {
-        buffer.writeln('  • Pacing: ${book.ratingPacing!.toStringAsFixed(2)} ★');
+        buffer
+            .writeln('  • Pacing: ${book.ratingPacing!.toStringAsFixed(2)} ★');
       }
     }
-    buffer.writeln('📖 Status: ${book.status.toUpperCase()} • ${book.pageCount} pages (${book.format})');
+    buffer.writeln(
+        '📖 Status: ${book.status.toUpperCase()} • ${book.pageCount} pages (${book.format})');
 
     if (book.seriesName != null && book.seriesName!.isNotEmpty) {
       final vol = book.seriesIndex != null ? '#${book.seriesIndex}' : '';
@@ -132,7 +136,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       }
     }
 
-    buffer.writeln('\nTracked with ReadSanctuary — Visual Bookshelf & Reading Companion 📚✨');
+    buffer.writeln(
+        '\nTracked with ReadSanctuary — Visual Bookshelf & Reading Companion 📚✨');
 
     await SharePlus.instance.share(
       ShareParams(

@@ -69,7 +69,8 @@ void main() {
       expect(find.byIcon(Icons.diamond_outlined), findsOneWidget);
     });
 
-    testWidgets('PropSelectionSheet shows Create Custom Prop banner and catalog',
+    testWidgets(
+        'PropSelectionSheet shows Create Custom Prop banner and catalog',
         (tester) async {
       // Insert a shelf in db
       await db.shelfDao.insertShelf(
@@ -105,13 +106,15 @@ void main() {
       expect(find.text('FREE'), findsWidgets);
 
       // Verify built-in decor items are visible
-      expect(find.text('Potted Succulent'), findsNothing); // Title is "Succulent Plant"
+      expect(find.text('Potted Succulent'),
+          findsNothing); // Title is "Succulent Plant"
       expect(find.text('Succulent Plant'), findsOneWidget);
       expect(find.text('Vintage Brass Bookend'), findsOneWidget);
       expect(find.text('Vintage Reading Glasses'), findsOneWidget);
     });
 
-    testWidgets('ShelfSection displays prop and permits removal via options sheet',
+    testWidgets(
+        'ShelfSection displays prop and permits removal via options sheet',
         (tester) async {
       // 1. Create a shelf
       await db.shelfDao.insertShelf(
@@ -193,7 +196,8 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
-    testWidgets('ShelfSection allows transferring prop to another shelf via options sheet',
+    testWidgets(
+        'ShelfSection allows transferring prop to another shelf via options sheet',
         (tester) async {
       await db.shelfDao.insertShelf(
         ShelvesCompanion.insert(
@@ -269,7 +273,8 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
     });
 
-    testWidgets('ShelfSection allows reordering props and books when isReorderable is true',
+    testWidgets(
+        'ShelfSection allows reordering props and books when isReorderable is true',
         (tester) async {
       await db.shelfDao.insertShelf(
         ShelvesCompanion.insert(

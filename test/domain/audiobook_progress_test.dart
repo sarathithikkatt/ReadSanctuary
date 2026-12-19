@@ -4,7 +4,9 @@ import 'package:readsanctuary/domain/models/audiobook_progress.dart';
 
 void main() {
   group('AudiobookProgress Domain Calculations', () {
-    test('calculates percentage and ratio from listenedDurationMinutes / totalDurationMinutes', () {
+    test(
+        'calculates percentage and ratio from listenedDurationMinutes / totalDurationMinutes',
+        () {
       expect(
         AudiobookProgress.calculateRatio(
           listenedDurationMinutes: 150,

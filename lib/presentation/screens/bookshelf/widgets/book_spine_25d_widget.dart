@@ -90,80 +90,80 @@ class BookSpine25DWidget extends StatelessWidget {
         onLongPress: onLongPress,
         child: ExcludeSemantics(
           child: RepaintBoundary(
-        child: Container(
-          width: width,
-          height: height,
-          decoration: const BoxDecoration(
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(2.0),
-              topRight: Radius.circular(2.0),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black26,
-                offset: Offset(1.5, 0),
-                blurRadius: 2.0,
+            child: Container(
+              width: width,
+              height: height,
+              decoration: const BoxDecoration(
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(2.0),
+                  topRight: Radius.circular(2.0),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black26,
+                    offset: Offset(1.5, 0),
+                    blurRadius: 2.0,
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: ClipRRect(
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(2.0),
-              topRight: Radius.circular(2.0),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // Layer 1: Background (Custom Photo or Procedural Color)
-                Builder(
-                  builder: (context) {
-                    final spineFile = _resolveSpineFile();
-                    if (spineFile != null) {
-                      return Image.file(
-                        spineFile,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            _buildProceduralSpine(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(2.0),
+                  topRight: Radius.circular(2.0),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Layer 1: Background (Custom Photo or Procedural Color)
+                    Builder(
+                      builder: (context) {
+                        final spineFile = _resolveSpineFile();
+                        if (spineFile != null) {
+                          return Image.file(
+                            spineFile,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                _buildProceduralSpine(
                               spineColor,
                               textColor,
                               authorText,
                               width,
                               textScaler,
                             ),
-                      );
-                    }
-                    return _buildProceduralSpine(
-                      spineColor,
-                      textColor,
-                      authorText,
-                      width,
-                      textScaler,
-                    );
-                  },
-                ),
+                          );
+                        }
+                        return _buildProceduralSpine(
+                          spineColor,
+                          textColor,
+                          authorText,
+                          width,
+                          textScaler,
+                        );
+                      },
+                    ),
 
-                // Layer 2: 3D Cylindrical Lighting Shader Overlay
-                Container(
-                  decoration: const BoxDecoration(
-                    gradient: cylindricalLightingGradient,
-                  ),
-                ),
+                    // Layer 2: 3D Cylindrical Lighting Shader Overlay
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: cylindricalLightingGradient,
+                      ),
+                    ),
 
-                // Layer 3: Crease groove near spine hinge
-                Positioned(
-                  left: 3.0,
-                  top: 0,
-                  bottom: 0,
-                  width: 1.0,
-                  child: Container(
-                    color: Colors.black.withOpacity(0.18),
-                  ),
+                    // Layer 3: Crease groove near spine hinge
+                    Positioned(
+                      left: 3.0,
+                      top: 0,
+                      bottom: 0,
+                      width: 1.0,
+                      child: Container(
+                        color: Colors.black.withOpacity(0.18),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-        ),
         ),
       ),
     );

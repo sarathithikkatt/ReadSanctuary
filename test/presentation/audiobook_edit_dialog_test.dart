@@ -16,7 +16,9 @@ void main() {
     await db.close();
   });
 
-  testWidgets('EditBookDialog renders hh:mm duration fields instead of Page Count for audiobooks', (tester) async {
+  testWidgets(
+      'EditBookDialog renders hh:mm duration fields instead of Page Count for audiobooks',
+      (tester) async {
     const audiobook = Book(
       id: 'ab-widget-1',
       title: 'Dune Audiobook',
@@ -44,8 +46,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('audiobook_total_duration_field')), findsOneWidget);
-    expect(find.byKey(const Key('audiobook_listened_duration_field')), findsOneWidget);
+    expect(find.byKey(const Key('audiobook_total_duration_field')),
+        findsOneWidget);
+    expect(find.byKey(const Key('audiobook_listened_duration_field')),
+        findsOneWidget);
     expect(find.byKey(const Key('book_page_count_field')), findsNothing);
     expect(find.text('21:00'), findsOneWidget);
     expect(find.text('10:30'), findsOneWidget);

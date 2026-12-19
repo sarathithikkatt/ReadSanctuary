@@ -4,7 +4,9 @@ import 'package:readsanctuary/domain/models/read_cycle_stats.dart';
 
 void main() {
   group('ReadCycleStatsHelper', () {
-    test('counts finished books without cycles and reread cycles without double-counting', () {
+    test(
+        'counts finished books without cycles and reread cycles without double-counting',
+        () {
       final jan2025 = DateTime(2025, 1, 15).millisecondsSinceEpoch;
       final feb2026 = DateTime(2026, 2, 10).millisecondsSinceEpoch;
       final nov2026 = DateTime(2026, 11, 20).millisecondsSinceEpoch;

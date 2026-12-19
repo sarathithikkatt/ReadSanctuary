@@ -191,8 +191,8 @@ class LibraryGridView extends StatelessWidget {
                     value: progress,
                     minHeight: 3,
                     backgroundColor: Colors.grey.shade200,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                        Color(0xFF8A5D3B)),
+                    valueColor:
+                        const AlwaysStoppedAnimation<Color>(Color(0xFF8A5D3B)),
                   ),
                 ),
               ],

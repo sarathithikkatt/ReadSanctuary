@@ -27,7 +27,11 @@ class ImageStorageHelper {
 
   /// The root `media/` directory.
   Future<Directory> getMediaDirectory() async {
-    if (_cachedMediaDir != null && await _cachedMediaDir!.exists()) {
+    // Bypass static cache when an explicit provider is injected (e.g., per-test
+    // temporary directories) so successive tests never write into stale paths.
+    if (_baseDirProvider == null &&
+        _cachedMediaDir != null &&
+        await _cachedMediaDir!.exists()) {
       return _cachedMediaDir!;
     }
     final Directory dir;
@@ -54,55 +58,29 @@ class ImageStorageHelper {
     return null;
   }
 
-  /// Subdirectory for custom decorative props: `<media>/props/`.
-  Future<Directory> getPropsDirectory() async {
+  Future<Directory> _getSubdirectory(String name) async {
     final mediaDir = await getMediaDirectory();
-    final propsDir = Directory(p.join(mediaDir.path, 'props'));
-    if (!await propsDir.exists()) {
-      await propsDir.create(recursive: true);
+    final subDir = Directory(p.join(mediaDir.path, name));
+    if (!await subDir.exists()) {
+      await subDir.create(recursive: true);
     }
-    return propsDir;
+    return subDir;
   }
+
+  /// Subdirectory for custom decorative props: `<media>/props/`.
+  Future<Directory> getPropsDirectory() => _getSubdirectory('props');
 
   /// Subdirectory for book covers: `<media>/covers/`.
-  Future<Directory> getCoversDirectory() async {
-    final mediaDir = await getMediaDirectory();
-    final coversDir = Directory(p.join(mediaDir.path, 'covers'));
-    if (!await coversDir.exists()) {
-      await coversDir.create(recursive: true);
-    }
-    return coversDir;
-  }
+  Future<Directory> getCoversDirectory() => _getSubdirectory('covers');
 
   /// Subdirectory for cropped/custom book spines: `<media>/spines/`.
-  Future<Directory> getSpinesDirectory() async {
-    final mediaDir = await getMediaDirectory();
-    final spinesDir = Directory(p.join(mediaDir.path, 'spines'));
-    if (!await spinesDir.exists()) {
-      await spinesDir.create(recursive: true);
-    }
-    return spinesDir;
-  }
+  Future<Directory> getSpinesDirectory() => _getSubdirectory('spines');
 
   /// Subdirectory for uploaded/downloaded book PDFs & EPUBs: `<media>/pdfs/`.
-  Future<Directory> getPdfsDirectory() async {
-    final mediaDir = await getMediaDirectory();
-    final pdfsDir = Directory(p.join(mediaDir.path, 'pdfs'));
-    if (!await pdfsDir.exists()) {
-      await pdfsDir.create(recursive: true);
-    }
-    return pdfsDir;
-  }
+  Future<Directory> getPdfsDirectory() => _getSubdirectory('pdfs');
 
   /// Subdirectory for attached local audiobook files: `<media>/audiobooks/`.
-  Future<Directory> getAudiobooksDirectory() async {
-    final mediaDir = await getMediaDirectory();
-    final audioDir = Directory(p.join(mediaDir.path, 'audiobooks'));
-    if (!await audioDir.exists()) {
-      await audioDir.create(recursive: true);
-    }
-    return audioDir;
-  }
+  Future<Directory> getAudiobooksDirectory() => _getSubdirectory('audiobooks');
 
   /// Converts a relative path (e.g., 'covers/123.jpg') into an absolute file system path.
   Future<String> resolveAbsolutePath(String relativePath) async {
@@ -230,7 +208,9 @@ class ImageStorageHelper {
   Future<String> copyPdfFile(File sourceFile, {String? targetFilename}) async {
     final pdfsDir = await getPdfsDirectory();
     final name = targetFilename != null
-        ? (targetFilename.contains('.') ? targetFilename : '$targetFilename.pdf')
+        ? (targetFilename.contains('.')
+            ? targetFilename
+            : '$targetFilename.pdf')
         : '${_uuid.v4()}.pdf';
     final targetFile = File(p.join(pdfsDir.path, name));
     await sourceFile.copy(targetFile.path);
@@ -245,7 +225,8 @@ class ImageStorageHelper {
     void Function(int count, int total)? onProgress,
   }) async {
     final pdfsDir = await getPdfsDirectory();
-    final isEpub = url.toLowerCase().contains('.epub') || url.toLowerCase().contains('epub');
+    final isEpub = url.toLowerCase().contains('.epub') ||
+        url.toLowerCase().contains('epub');
     final defaultExt = isEpub ? 'epub' : 'pdf';
     final name = filename != null
         ? (filename.contains('.') ? filename : '$filename.$defaultExt')
@@ -261,8 +242,7 @@ class ImageStorageHelper {
         headers: {
           'User-Agent':
               'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-          'Accept':
-              'application/epub+zip,application/pdf,text/html,*/*;q=0.9',
+          'Accept': 'application/epub+zip,application/pdf,text/html,*/*;q=0.9',
           'Accept-Language': 'en-US,en;q=0.9',
           'Accept-Encoding': 'gzip, deflate, br',
         },
@@ -282,7 +262,8 @@ class ImageStorageHelper {
           header[2] == 0x03 &&
           header[3] == 0x04;
       if (isZip && name.toLowerCase().endsWith('.pdf')) {
-        final newName = name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '.epub');
+        final newName =
+            name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '.epub');
         final renamedFile = File(p.join(pdfsDir.path, newName));
         if (await renamedFile.exists()) {
           await renamedFile.delete();
@@ -311,8 +292,9 @@ class ImageStorageHelper {
     final bytes = await file.readAsBytes();
     final ext = p.extension(file.name).replaceAll('.', '').toLowerCase();
     final effectiveExt = (ext == 'epub' || ext == 'epub3') ? 'epub' : 'pdf';
-    final filename =
-        bookId != null ? '$bookId.$effectiveExt' : '${_uuid.v4()}.$effectiveExt';
+    final filename = bookId != null
+        ? '$bookId.$effectiveExt'
+        : '${_uuid.v4()}.$effectiveExt';
     return savePdfBytes(bytes, filename: filename);
   }
 

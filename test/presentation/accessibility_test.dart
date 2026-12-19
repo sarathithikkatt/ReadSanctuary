@@ -72,7 +72,9 @@ void main() {
   });
 
   group('Semantics Labels & Hints Audit', () {
-    testWidgets('BookSpine25DWidget exposes semantic label, hint, and button role', (tester) async {
+    testWidgets(
+        'BookSpine25DWidget exposes semantic label, hint, and button role',
+        (tester) async {
       final handle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
@@ -110,7 +112,9 @@ void main() {
       }
     });
 
-    testWidgets('ShelfPropWidget exposes semantic labels & hints for props and spacers', (tester) async {
+    testWidgets(
+        'ShelfPropWidget exposes semantic labels & hints for props and spacers',
+        (tester) async {
       final handle = tester.ensureSemantics();
       try {
         await tester.pumpWidget(
@@ -138,7 +142,8 @@ void main() {
         );
         await _pumpFrames(tester);
 
-        final propNode = tester.getSemantics(find.byType(ShelfPropWidget).first);
+        final propNode =
+            tester.getSemantics(find.byType(ShelfPropWidget).first);
         expect(propNode.label, 'Potted Monstera Deliciosa');
         expect(propNode.hint, contains('customize or remove'));
         expect(propNode.hasFlag(SemanticsFlag.isButton), isTrue);
@@ -152,7 +157,9 @@ void main() {
       }
     });
 
-    testWidgets('Interactive3dBookViewer exposes Semantics and meets accessibility guidelines', (tester) async {
+    testWidgets(
+        'Interactive3dBookViewer exposes Semantics and meets accessibility guidelines',
+        (tester) async {
       final handle = tester.ensureSemantics();
       try {
         final book = _sampleBook();
@@ -164,7 +171,8 @@ void main() {
         await _pumpFrames(tester);
 
         expect(
-          find.bySemanticsLabel(RegExp('Interactive 3D view of Dune by Frank Herbert')),
+          find.bySemanticsLabel(
+              RegExp('Interactive 3D view of Dune by Frank Herbert')),
           findsOneWidget,
         );
         expect(
@@ -180,7 +188,9 @@ void main() {
       }
     });
 
-    testWidgets('Primary screens meet labeledTapTargetGuideline and textContrastGuideline', (tester) async {
+    testWidgets(
+        'Primary screens meet labeledTapTargetGuideline and textContrastGuideline',
+        (tester) async {
       final now = DateTime.now().millisecondsSinceEpoch;
       await db.bookDao.insertBook(
         BooksCompanion.insert(
@@ -231,7 +241,8 @@ void main() {
             key: const ValueKey('a11y-settings'),
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
-              isProUserProvider.overrideWith((_) => ProUserNotifier(initialPro: false)),
+              isProUserProvider
+                  .overrideWith((_) => ProUserNotifier(initialPro: false)),
             ],
             child: const MaterialApp(home: SettingsBackupScreen()),
           ),
@@ -246,7 +257,8 @@ void main() {
             key: const ValueKey('a11y-stats'),
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
-              isProUserProvider.overrideWith((_) => ProUserNotifier(initialPro: true)),
+              isProUserProvider
+                  .overrideWith((_) => ProUserNotifier(initialPro: true)),
             ],
             child: const MaterialApp(home: StatsScreen()),
           ),
@@ -297,7 +309,8 @@ void main() {
             key: UniqueKey(),
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
-              isProUserProvider.overrideWith((_) => ProUserNotifier(initialPro: true)),
+              isProUserProvider
+                  .overrideWith((_) => ProUserNotifier(initialPro: true)),
             ],
             child: MaterialApp(
               builder: (context, inner) => MediaQuery(
@@ -321,15 +334,20 @@ void main() {
       await _disposeTreeCleanly(tester);
     }
 
-    testWidgets('BookshelfScreen renders at 2.0x text scale without overflow', (tester) async {
-      await pumpAtTextScale2x(tester, const BookshelfScreen(), seedBook: _sampleBook(id: 's2x-1'));
+    testWidgets('BookshelfScreen renders at 2.0x text scale without overflow',
+        (tester) async {
+      await pumpAtTextScale2x(tester, const BookshelfScreen(),
+          seedBook: _sampleBook(id: 's2x-1'));
     });
 
-    testWidgets('BookshelfScreen empty onboarding renders at 2.0x text scale without overflow', (tester) async {
+    testWidgets(
+        'BookshelfScreen empty onboarding renders at 2.0x text scale without overflow',
+        (tester) async {
       await pumpAtTextScale2x(tester, const BookshelfScreen());
     });
 
-    testWidgets('LibraryGridView renders at 2.0x text scale without overflow', (tester) async {
+    testWidgets('LibraryGridView renders at 2.0x text scale without overflow',
+        (tester) async {
       final book = _sampleBook(id: 's2x-2');
       await pumpAtTextScale2x(
         tester,
@@ -337,34 +355,48 @@ void main() {
       );
     });
 
-    testWidgets('BookDetailScreen renders at 2.0x text scale without overflow', (tester) async {
+    testWidgets('BookDetailScreen renders at 2.0x text scale without overflow',
+        (tester) async {
       final book = _sampleBook(id: 's2x-3');
-      await pumpAtTextScale2x(tester, BookDetailScreen(bookId: book.id), seedBook: book);
+      await pumpAtTextScale2x(tester, BookDetailScreen(bookId: book.id),
+          seedBook: book);
     });
 
-    testWidgets('StatsScreen renders at 2.0x text scale without overflow', (tester) async {
-      await pumpAtTextScale2x(tester, const StatsScreen(), seedBook: _sampleBook(id: 's2x-4'));
+    testWidgets('StatsScreen renders at 2.0x text scale without overflow',
+        (tester) async {
+      await pumpAtTextScale2x(tester, const StatsScreen(),
+          seedBook: _sampleBook(id: 's2x-4'));
     });
 
-    testWidgets('SettingsBackupScreen renders at 2.0x text scale without overflow', (tester) async {
+    testWidgets(
+        'SettingsBackupScreen renders at 2.0x text scale without overflow',
+        (tester) async {
       await pumpAtTextScale2x(tester, const SettingsBackupScreen());
     });
 
-    testWidgets('ReadingTimerScreen renders at 2.0x text scale without overflow', (tester) async {
+    testWidgets(
+        'ReadingTimerScreen renders at 2.0x text scale without overflow',
+        (tester) async {
       final book = _sampleBook(id: 's2x-5');
-      await pumpAtTextScale2x(tester, ReadingTimerScreen(book: book), seedBook: book);
+      await pumpAtTextScale2x(tester, ReadingTimerScreen(book: book),
+          seedBook: book);
     });
 
-    testWidgets('Interactive3dBookViewer renders at 2.0x text scale without overflow', (tester) async {
+    testWidgets(
+        'Interactive3dBookViewer renders at 2.0x text scale without overflow',
+        (tester) async {
       final book = _sampleBook(id: 's2x-6');
       await pumpAtTextScale2x(tester, Interactive3dBookViewer(book: book));
     });
 
-    testWidgets('DiagnosticLogsScreen renders at 2.0x text scale without overflow', (tester) async {
+    testWidgets(
+        'DiagnosticLogsScreen renders at 2.0x text scale without overflow',
+        (tester) async {
       await pumpAtTextScale2x(tester, const DiagnosticLogsScreen());
     });
 
-    testWidgets('ProPaywallSheet renders at 2.0x text scale without overflow', (tester) async {
+    testWidgets('ProPaywallSheet renders at 2.0x text scale without overflow',
+        (tester) async {
       await pumpAtTextScale2x(
         tester,
         const Scaffold(

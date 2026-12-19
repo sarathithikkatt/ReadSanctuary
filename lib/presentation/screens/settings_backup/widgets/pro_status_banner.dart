@@ -43,7 +43,9 @@ class ProStatusBanner extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        isPro ? 'ReadSanctuary Pro Active' : 'ReadSanctuary Free',
+                        isPro
+                            ? 'ReadSanctuary Pro Active'
+                            : 'ReadSanctuary Free',
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -54,7 +56,8 @@ class ProStatusBanner extends StatelessWidget {
                         isPro
                             ? 'Automated Google Drive Sync & Premium Cosmetics unlocked'
                             : 'Tap to view Pro features • Local backups remain free',
-                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 12),
                       ),
                     ],
                   ),

@@ -159,22 +159,48 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     }
   }
 
+  /// Resolves an export destination across mobile share-sheet temp files and
+  /// desktop save dialogs, returning `null` if the user cancelled.
+  Future<File?> _pickExportDestination(String filename) async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      final tempDir = await getTemporaryDirectory();
+      return File(p.join(tempDir.path, filename));
+    }
+    final FileSaveLocation? result = await getSaveLocation(
+      suggestedName: filename,
+    );
+    if (result == null) return null;
+    return File(result.path);
+  }
+
+  /// Dispatches the exported [file] to the system share sheet on mobile or
+  /// confirms the saved path in a SnackBar on desktop.
+  Future<void> _deliverExportedFile(
+    File file, {
+    required String mimeType,
+    required String shareText,
+    required String desktopMessage,
+  }) async {
+    if (Platform.isAndroid || Platform.isIOS) {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: mimeType)],
+          text: shareText,
+        ),
+      );
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(desktopMessage)),
+      );
+    }
+  }
+
   Future<void> _handleRsbkExport() async {
     try {
       final filename =
           'readsanctuary_snapshot_${DateTime.now().millisecondsSinceEpoch}.rsbk';
-      File targetFile;
-
-      if (Platform.isAndroid || Platform.isIOS) {
-        final tempDir = await getTemporaryDirectory();
-        targetFile = File(p.join(tempDir.path, filename));
-      } else {
-        final FileSaveLocation? result = await getSaveLocation(
-          suggestedName: filename,
-        );
-        if (result == null) return;
-        targetFile = File(result.path);
-      }
+      final targetFile = await _pickExportDestination(filename);
+      if (targetFile == null) return;
 
       setState(() => _isBackingUp = true);
       final backupService = ref.read(googleDriveBackupServiceProvider);
@@ -187,18 +213,12 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
 
       setState(() => _isBackingUp = false);
 
-      if (Platform.isAndroid || Platform.isIOS) {
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(targetFile.path, mimeType: 'application/gzip')],
-            text: 'ReadSanctuary Versioned Snapshot (.rsbk) 📚',
-          ),
-        );
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported snapshot to ${targetFile.path}')),
-        );
-      }
+      await _deliverExportedFile(
+        targetFile,
+        mimeType: 'application/gzip',
+        shareText: 'ReadSanctuary Versioned Snapshot (.rsbk) 📚',
+        desktopMessage: 'Exported snapshot to ${targetFile.path}',
+      );
     } catch (e, st) {
       setState(() => _isBackingUp = false);
       await ref.read(diagnosticLogServiceProvider).error(
@@ -229,7 +249,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
       final db = ref.read(appDatabaseProvider);
 
       setState(() => _isBackingUp = true);
-      final snapshot = await backupService.readLocalRsbkSnapshot(File(file.path));
+      final snapshot =
+          await backupService.readLocalRsbkSnapshot(File(file.path));
       final preview = await backupService.previewSnapshot(db, snapshot);
       setState(() => _isBackingUp = false);
       if (!mounted) return;
@@ -276,18 +297,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     try {
       final filename =
           'readsanctuary_backup_${DateTime.now().millisecondsSinceEpoch}.zip';
-      File targetFile;
-
-      if (Platform.isAndroid || Platform.isIOS) {
-        final tempDir = await getTemporaryDirectory();
-        targetFile = File(p.join(tempDir.path, filename));
-      } else {
-        final FileSaveLocation? result = await getSaveLocation(
-          suggestedName: filename,
-        );
-        if (result == null) return;
-        targetFile = File(result.path);
-      }
+      final targetFile = await _pickExportDestination(filename);
+      if (targetFile == null) return;
 
       setState(() => _isBackingUp = true);
       final backupService = ref.read(googleDriveBackupServiceProvider);
@@ -300,18 +311,12 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
 
       setState(() => _isBackingUp = false);
 
-      if (Platform.isAndroid || Platform.isIOS) {
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(targetFile.path, mimeType: 'application/zip')],
-            text: 'ReadSanctuary Library Backup Archive 📚',
-          ),
-        );
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported backup to ${targetFile.path}')),
-        );
-      }
+      await _deliverExportedFile(
+        targetFile,
+        mimeType: 'application/zip',
+        shareText: 'ReadSanctuary Library Backup Archive 📚',
+        desktopMessage: 'Exported backup to ${targetFile.path}',
+      );
     } catch (e, st) {
       setState(() => _isBackingUp = false);
       await ref.read(diagnosticLogServiceProvider).error(
@@ -439,7 +444,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                    content: Text('All CSV entries were already in your library.')),
+                    content:
+                        Text('All CSV entries were already in your library.')),
               );
             }
             return;
@@ -503,18 +509,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
     try {
       final filename =
           'readsanctuary_library_${DateTime.now().millisecondsSinceEpoch}.csv';
-      File targetFile;
-
-      if (Platform.isAndroid || Platform.isIOS) {
-        final tempDir = await getTemporaryDirectory();
-        targetFile = File(p.join(tempDir.path, filename));
-      } else {
-        final FileSaveLocation? result = await getSaveLocation(
-          suggestedName: filename,
-        );
-        if (result == null) return;
-        targetFile = File(result.path);
-      }
+      final targetFile = await _pickExportDestination(filename);
+      if (targetFile == null) return;
 
       final db = ref.read(appDatabaseProvider);
       final books = await db.bookDao.getAllBooks();
@@ -524,16 +520,14 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
 
       await targetFile.writeAsString(csvString);
 
-      if (Platform.isAndroid || Platform.isIOS) {
-        await SharePlus.instance.share(
-          ShareParams(
-            files: [XFile(targetFile.path, mimeType: 'text/csv')],
-            text: 'ReadSanctuary Books CSV Export 📄',
-          ),
-        );
-      }
+      await _deliverExportedFile(
+        targetFile,
+        mimeType: 'text/csv',
+        shareText: 'ReadSanctuary Books CSV Export 📄',
+        desktopMessage: 'Exported ${books.length} books to ${targetFile.path}',
+      );
 
-      if (mounted) {
+      if ((Platform.isAndroid || Platform.isIOS) && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Exported ${books.length} books to CSV! 📄'),
@@ -675,8 +669,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   ),
                 ),
                 ListTile(
-                  leading:
-                      const Icon(Icons.storage_outlined, color: Colors.blueGrey),
+                  leading: const Icon(Icons.storage_outlined,
+                      color: Colors.blueGrey),
                   title: const Text('Local Database Size'),
                   subtitle: Text(_formatBytes(_dbSizeBytes)),
                   trailing: IconButton(
@@ -691,7 +685,9 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   subtitle: Text(_formatBytes(_coverCacheSizeBytes)),
                   trailing: TextButton(
                     onPressed: () async {
-                      await ref.read(coverCacheManagerProvider).clearCoverCache();
+                      await ref
+                          .read(coverCacheManagerProvider)
+                          .clearCoverCache();
                       await _refreshStorageStats();
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -703,7 +699,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.manage_search, color: Colors.indigo),
+                  leading:
+                      const Icon(Icons.manage_search, color: Colors.indigo),
                   title: const Text('Rebuild Search Index (FTS5)'),
                   subtitle: const Text(
                       'Repair full-text search index across titles, notes & descriptions'),
@@ -749,7 +746,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   leading: const Icon(Icons.cloud_upload_outlined,
                       color: Colors.blue),
                   title: const Text('Google Drive AppData Backup'),
-                  subtitle: const Text('Automated sandbox sync with 5-snapshot retention'),
+                  subtitle: const Text(
+                      'Automated sandbox sync with 5-snapshot retention'),
                   trailing: isPro
                       ? null
                       : const Icon(Icons.lock, size: 18, color: Colors.amber),
@@ -780,15 +778,19 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.save_alt_outlined, color: Colors.green),
+                  leading:
+                      const Icon(Icons.save_alt_outlined, color: Colors.green),
                   title: const Text('Export .RSBK Snapshot'),
-                  subtitle: const Text('Portable Gzipped versioned JSON snapshot'),
+                  subtitle:
+                      const Text('Portable Gzipped versioned JSON snapshot'),
                   onTap: _handleRsbkExport,
                 ),
                 ListTile(
-                  leading: const Icon(Icons.restore_outlined, color: Colors.green),
+                  leading:
+                      const Icon(Icons.restore_outlined, color: Colors.green),
                   title: const Text('Import & Merge .RSBK Snapshot'),
-                  subtitle: const Text('Smart idempotent merge (Last-Write-Wins)'),
+                  subtitle:
+                      const Text('Smart idempotent merge (Last-Write-Wins)'),
                   onTap: _handleRsbkImport,
                 ),
                 ListTile(
@@ -803,8 +805,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   leading: const Icon(Icons.unarchive_outlined,
                       color: Colors.blueGrey),
                   title: const Text('Restore Local .ZIP Backup'),
-                  subtitle:
-                      const Text('Restore whole library from .zip archive file'),
+                  subtitle: const Text(
+                      'Restore whole library from .zip archive file'),
                   onTap: _handleLocalRestore,
                 ),
                 ListTile(
@@ -836,8 +838,8 @@ class _SettingsBackupScreenState extends ConsumerState<SettingsBackupScreen> {
                   ),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.widgets_outlined,
-                      color: Colors.amber),
+                  leading:
+                      const Icon(Icons.widgets_outlined, color: Colors.amber),
                   title: const Text('Refresh Home Screen Widget'),
                   subtitle: const Text(
                       'Re-renders shelf layout to launcher AppWidget'),

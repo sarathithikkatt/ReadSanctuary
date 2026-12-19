@@ -25,7 +25,9 @@ void main() {
   });
 
   group('SettingsBackupScreen 7-Tap Footer Debug Guard Tests', () {
-    testWidgets('7 taps on version footer opens only GiftRedeemDialog and hides debug menu when debugModeOverride is false', (tester) async {
+    testWidgets(
+        '7 taps on version footer opens only GiftRedeemDialog and hides debug menu when debugModeOverride is false',
+        (tester) async {
       final proNotifier = ProUserNotifier(initialPro: true);
 
       await tester.pumpWidget(
@@ -63,7 +65,9 @@ void main() {
       expect(find.byType(GiftRedeemDialog), findsOneWidget);
     });
 
-    testWidgets('7 taps on version footer opens Creator Debug Menu when debugModeOverride is true and Pro is active', (tester) async {
+    testWidgets(
+        '7 taps on version footer opens Creator Debug Menu when debugModeOverride is true and Pro is active',
+        (tester) async {
       final proNotifier = ProUserNotifier(initialPro: true);
 
       await tester.pumpWidget(
@@ -98,7 +102,9 @@ void main() {
   });
 
   group('DiagnosticLogsScreen & ProPaywallSheet Tests', () {
-    testWidgets('navigates from SettingsBackupScreen to DiagnosticLogsScreen and filters logs', (tester) async {
+    testWidgets(
+        'navigates from SettingsBackupScreen to DiagnosticLogsScreen and filters logs',
+        (tester) async {
       final logger = DiagnosticLogService(persistToDisk: false);
       await logger.info('Bootstrap', 'App started');
       await logger.error('Sync', 'Drive unreachable');
@@ -135,7 +141,9 @@ void main() {
       expect(find.text('App started'), findsNothing);
     });
 
-    testWidgets('ProPaywallSheet renders store offerings when configured and purchases selected package', (tester) async {
+    testWidgets(
+        'ProPaywallSheet renders store offerings when configured and purchases selected package',
+        (tester) async {
       final gateway = _MockGateway();
       const lifetime = Package(
         'lifetime',
@@ -167,8 +175,8 @@ void main() {
       when(() => gateway.configure(any())).thenAnswer((_) async {});
       when(() => gateway.addCustomerInfoUpdateListener(any())).thenReturn(null);
       when(() => gateway.getCustomerInfo()).thenAnswer((_) async => freeInfo);
-      when(() => gateway.getOfferings()).thenAnswer(
-          (_) async => const Offerings({'default': offering}, current: offering));
+      when(() => gateway.getOfferings()).thenAnswer((_) async =>
+          const Offerings({'default': offering}, current: offering));
       when(() => gateway.purchasePackage(lifetime))
           .thenAnswer((_) async => proInfo);
 

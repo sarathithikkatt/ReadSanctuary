@@ -81,8 +81,8 @@ class _RsbkConflictReviewSheetState extends State<RsbkConflictReviewSheet> {
     final p = widget.preview;
     final exportedLabel = p.exportedAt > 0
         ? DateFormat.yMMMd().add_jm().format(
-            DateTime.fromMillisecondsSinceEpoch(p.exportedAt),
-          )
+              DateTime.fromMillisecondsSinceEpoch(p.exportedAt),
+            )
         : 'Unknown date';
 
     final visibleChanges = _conflictsOnly
@@ -377,7 +377,7 @@ class _ConflictItemCard extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
                 child: Text(
-                  '${diff.fieldLabel}: "${diff.localValue}" → "${diff.incomingValue}"',
+                  '${diff.fieldLabel}: "${diff.localValue}" -> "${diff.incomingValue}"',
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
                 ),
               ),

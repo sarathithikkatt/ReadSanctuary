@@ -193,8 +193,10 @@ class _SpineCropperScreenState extends State<SpineCropperScreen> {
                 OutlinedButton.icon(
                   icon: const Icon(Icons.photo_library),
                   label: const Text('Gallery'),
-                  style:
-                      OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: BorderSide(color: Colors.white.withOpacity(0.45)),
+                  ),
                   onPressed: () => _pickImage(ImageSource.gallery),
                 ),
               ],

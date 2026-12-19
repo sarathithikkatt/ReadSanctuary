@@ -180,7 +180,8 @@ void main() {
       // Long press on first item to start dragging
       final firstFinder = find.byKey(const ValueKey('b1'));
       final gesture = await tester.startGesture(tester.getCenter(firstFinder));
-      await tester.pump(const Duration(milliseconds: 600)); // trigger long press
+      await tester
+          .pump(const Duration(milliseconds: 600)); // trigger long press
       // Drag far into the empty shelf area
       await gesture.moveBy(const Offset(350, 0));
       await tester.pump();
@@ -200,7 +201,8 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(
-            cardColor: Colors.white, // default cardColor that caused white column
+            cardColor:
+                Colors.white, // default cardColor that caused white column
           ),
           home: Scaffold(
             body: WoodenShelfRow(
@@ -258,7 +260,9 @@ void main() {
       expect(reorderedNew, 0);
     });
 
-    testWidgets('Wraps long author names up to 2 lines on wide spines (>= 44dp) while keeping narrow or 2.0x-scaled spines at 1 line', (WidgetTester tester) async {
+    testWidgets(
+        'Wraps long author names up to 2 lines on wide spines (>= 44dp) while keeping narrow or 2.0x-scaled spines at 1 line',
+        (WidgetTester tester) async {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(

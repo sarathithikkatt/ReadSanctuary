@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/book_formats.dart';
 import '../../../../core/constants/reading_statuses.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/utils/image_storage_helper.dart';
 import '../../../../data/local/database.dart';
 import '../../../../data/services/lending_reminder_service.dart';
 import '../../../../domain/models/audiobook_progress.dart';
@@ -24,11 +25,26 @@ class BookDetailHeader extends ConsumerWidget {
     required this.authors,
   });
 
+  /// Resolves a stored cover path (relative to media dir or legacy absolute)
+  /// synchronously when available on disk.
+  File? _resolveCoverFile(String? coverPath) {
+    if (coverPath == null || coverPath.isEmpty) return null;
+    final directFile = File(coverPath);
+    if (directFile.existsSync()) return directFile;
+    final resolved = ImageStorageHelper.resolvePathSync(coverPath);
+    if (resolved != null) {
+      final resolvedFile = File(resolved);
+      if (resolvedFile.existsSync()) return resolvedFile;
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final color = Color(book.spineColorHex);
     final statusColor = ReadingStatus.getColor(book.status);
     final statusLabel = ReadingStatus.getLabel(book.status);
+    final coverFile = _resolveCoverFile(book.coverPath);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -54,12 +70,12 @@ class BookDetailHeader extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  child: book.coverPath != null &&
-                          File(book.coverPath!).existsSync()
-                      ? Image.file(File(book.coverPath!), fit: BoxFit.cover)
+                  child: coverFile != null
+                      ? Image.file(coverFile, fit: BoxFit.cover)
                       : BookCoverTiltWidget(
                           id: book.id,
                           title: book.title,
+                          authors: authors,
                           spineColorHex: book.spineColorHex,
                           spineTextHex: book.spineTextHex,
                           onTap: () =>
@@ -134,7 +150,8 @@ class BookDetailHeader extends ConsumerWidget {
                 children: [
                   Chip(
                     padding: EdgeInsets.zero,
-                    labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                    labelStyle: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w500),
                     visualDensity: VisualDensity.compact,
                     backgroundColor: const Color(0xFFEFEBE4),
                     side: BorderSide(color: Colors.black.withOpacity(0.06)),
@@ -142,7 +159,8 @@ class BookDetailHeader extends ConsumerWidget {
                   ),
                   Chip(
                     padding: EdgeInsets.zero,
-                    labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                    labelStyle: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w500),
                     visualDensity: VisualDensity.compact,
                     backgroundColor: const Color(0xFFEFEBE4),
                     side: BorderSide(color: Colors.black.withOpacity(0.06)),
@@ -248,11 +266,13 @@ class BookDetailHeader extends ConsumerWidget {
                   if (book.seriesName != null && book.seriesName!.isNotEmpty)
                     Chip(
                       padding: EdgeInsets.zero,
-                      labelStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500),
+                      labelStyle: const TextStyle(
+                          fontSize: 11, fontWeight: FontWeight.w500),
                       visualDensity: VisualDensity.compact,
                       backgroundColor: const Color(0xFFEFEBE4),
                       side: BorderSide(color: Colors.black.withOpacity(0.06)),
-                      avatar: const Icon(Icons.collections_bookmark_outlined, size: 14),
+                      avatar: const Icon(Icons.collections_bookmark_outlined,
+                          size: 14),
                       label: Text(
                         '${book.seriesName} #${book.seriesIndex ?? 1}',
                       ),
@@ -291,7 +311,8 @@ class BookDetailHeader extends ConsumerWidget {
               if (book.rating != null && book.rating! > 0)
                 Row(
                   children: [
-                    const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
+                    const Icon(Icons.star_rounded,
+                        color: Colors.amber, size: 20),
                     const SizedBox(width: 4),
                     Expanded(
                       child: Text(
@@ -319,11 +340,11 @@ class BookDetailHeader extends ConsumerWidget {
                           'Plot', book.ratingPlot!, Colors.indigo.shade700),
                     if (book.ratingCharacters != null &&
                         book.ratingCharacters! > 0)
-                      _buildSubRatingBadge('Characters',
-                          book.ratingCharacters!, Colors.purple.shade700),
+                      _buildSubRatingBadge('Characters', book.ratingCharacters!,
+                          Colors.purple.shade700),
                     if (book.ratingWriting != null && book.ratingWriting! > 0)
-                      _buildSubRatingBadge('Writing', book.ratingWriting!,
-                          Colors.teal.shade700),
+                      _buildSubRatingBadge(
+                          'Writing', book.ratingWriting!, Colors.teal.shade700),
                     if (book.ratingPacing != null && book.ratingPacing! > 0)
                       _buildSubRatingBadge('Pacing', book.ratingPacing!,
                           Colors.deepOrange.shade700),

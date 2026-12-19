@@ -1,7 +1,8 @@
 import 'package:drift/drift.dart';
 
 @DataClassName('ReadingChallenge')
-@TableIndex(name: 'reading_challenges_dates_idx', columns: {#startDateMs, #endDateMs})
+@TableIndex(
+    name: 'reading_challenges_dates_idx', columns: {#startDateMs, #endDateMs})
 class ReadingChallenges extends Table {
   TextColumn get id => text()();
   TextColumn get title => text()();

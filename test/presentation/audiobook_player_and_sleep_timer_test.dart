@@ -38,8 +38,10 @@ void main() {
       stateCtrl = StreamController<PlayerState>.broadcast();
       completeCtrl = StreamController<void>.broadcast();
 
-      when(() => mockPlayer.onPositionChanged).thenAnswer((_) => posCtrl.stream);
-      when(() => mockPlayer.onDurationChanged).thenAnswer((_) => durCtrl.stream);
+      when(() => mockPlayer.onPositionChanged)
+          .thenAnswer((_) => posCtrl.stream);
+      when(() => mockPlayer.onDurationChanged)
+          .thenAnswer((_) => durCtrl.stream);
       when(() => mockPlayer.onPlayerStateChanged)
           .thenAnswer((_) => stateCtrl.stream);
       when(() => mockPlayer.onPlayerComplete)
@@ -64,7 +66,9 @@ void main() {
       await completeCtrl.close();
     });
 
-    test('loads local audio file, controls playback/speed/seek, and fades out cleanly', () async {
+    test(
+        'loads local audio file, controls playback/speed/seek, and fades out cleanly',
+        () async {
       final tempDir =
           await Directory.systemTemp.createTemp('readsanctuary_audio_test_');
       addTearDown(() async {
@@ -90,7 +94,8 @@ void main() {
 
       await service.setPlaybackRate(1.5);
       expect(service.state.playbackRate, 1.5);
-      verify(() => mockPlayer.setPlaybackRate(1.5)).called(greaterThanOrEqualTo(1));
+      verify(() => mockPlayer.setPlaybackRate(1.5))
+          .called(greaterThanOrEqualTo(1));
 
       await service.skipBy(const Duration(seconds: 30));
       verify(() => mockPlayer.seek(const Duration(minutes: 2, seconds: 30)))
@@ -106,7 +111,9 @@ void main() {
       service.dispose();
     });
 
-    test('AmbientSoundscapeService.fadeOutAndPause ramps volume down and pauses', () async {
+    test(
+        'AmbientSoundscapeService.fadeOutAndPause ramps volume down and pauses',
+        () async {
       final soundService =
           AmbientSoundscapeService(playerFactory: () => mockPlayer);
       await soundService.setVolume(AmbientSoundscape.rain, 0.8);
@@ -142,7 +149,9 @@ void main() {
       }
     });
 
-    testWidgets('configures sleep timer countdown and renders audiobook player controls at 2.0x text scale without overflow', (tester) async {
+    testWidgets(
+        'configures sleep timer countdown and renders audiobook player controls at 2.0x text scale without overflow',
+        (tester) async {
       final storage = ImageStorageHelper(baseDirProvider: () async => tempDir);
       final mockPlayer = _MockAudioPlayer();
       when(() => mockPlayer.onPositionChanged)
@@ -160,7 +169,8 @@ void main() {
       when(() => mockPlayer.stop()).thenAnswer((_) async {});
       when(() => mockPlayer.dispose()).thenAnswer((_) async {});
 
-      final audioService = AudiobookPlayerService(playerFactory: () => mockPlayer);
+      final audioService =
+          AudiobookPlayerService(playerFactory: () => mockPlayer);
 
       final now = DateTime.now().millisecondsSinceEpoch;
       final book = Book(

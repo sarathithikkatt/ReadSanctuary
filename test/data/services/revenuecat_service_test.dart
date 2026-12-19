@@ -53,7 +53,9 @@ void main() {
   });
 
   group('RevenueCatConfig.resolveApiKey', () {
-    test('resolves platform-specific keys and ignores unsupported/placeholder values', () {
+    test(
+        'resolves platform-specific keys and ignores unsupported/placeholder values',
+        () {
       expect(
         RevenueCatConfig.resolveApiKey(
           platform: TargetPlatform.android,
@@ -123,7 +125,9 @@ void main() {
       }
     });
 
-    test('initializes once, fetches and sorts packages (lifetime before annual before monthly)', () async {
+    test(
+        'initializes once, fetches and sorts packages (lifetime before annual before monthly)',
+        () async {
       final monthly = _makePackage('monthly', PackageType.monthly, r'$1.99');
       final annual = _makePackage('annual', PackageType.annual, r'$4.99');
       final lifetime = _makePackage('lifetime', PackageType.lifetime, r'$9.99');
@@ -165,7 +169,8 @@ void main() {
       );
     });
 
-    test('purchases package, handles cancellation, and logs non-cancel errors', () async {
+    test('purchases package, handles cancellation, and logs non-cancel errors',
+        () async {
       final lifetime = _makePackage('lifetime', PackageType.lifetime, r'$9.99');
 
       when(() => gateway.configure(any())).thenAnswer((_) async {});
@@ -192,8 +197,7 @@ void main() {
       final errorResult = await notifier.purchasePackageDetailed(lifetime);
       expect(errorResult.unlocked, isFalse);
       expect(errorResult.cancelled, isFalse);
-      final errorLogs =
-          await logger.getEntries(levelFilter: LogSeverity.error);
+      final errorLogs = await logger.getEntries(levelFilter: LogSeverity.error);
       expect(errorLogs.length, 1);
       expect(errorLogs.single.source, 'ProUserNotifier');
 
@@ -206,7 +210,9 @@ void main() {
       expect(notifier.unlockSource, 'revenuecat');
     });
 
-    test('restores purchases cleanly when configured and handles unconfigured builds', () async {
+    test(
+        'restores purchases cleanly when configured and handles unconfigured builds',
+        () async {
       final notifierUnconfigured =
           ProUserNotifier(gateway: gateway, logger: logger);
       final unconfiguredRes =

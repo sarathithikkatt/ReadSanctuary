@@ -97,9 +97,8 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
         format: _selectedFormat,
         lengthBucket: _selectedLength,
         mood: _selectedMood,
-        customKeyword: _keywordCtrl.text.trim().isEmpty
-            ? null
-            : _keywordCtrl.text.trim(),
+        customKeyword:
+            _keywordCtrl.text.trim().isEmpty ? null : _keywordCtrl.text.trim(),
         shelfId: _selectedShelfId,
         excludeBookId: _pickedBookId,
       );
@@ -137,11 +136,12 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
                         shelves: shelves,
                         shelfItems: items,
                       );
-                      final matching =
-                          TbrRouletteHelper.filterCandidates(candidates, _criteria);
+                      final matching = TbrRouletteHelper.filterCandidates(
+                          candidates, _criteria);
                       final bookById = {for (final b in books) b.id: b};
-                      final pickedBook =
-                          _pickedBookId != null ? bookById[_pickedBookId] : null;
+                      final pickedBook = _pickedBookId != null
+                          ? bookById[_pickedBookId]
+                          : null;
 
                       return Column(
                         mainAxisSize: MainAxisSize.min,
@@ -203,6 +203,14 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
                                     ],
                                   ),
                                   const SizedBox(height: 12),
+                                  if (pickedBook != null) ...[
+                                    _buildPickedResultCard(
+                                      context,
+                                      book: pickedBook,
+                                      bookDao: bookDao,
+                                    ),
+                                    const SizedBox(height: 14),
+                                  ],
                                   const Text(
                                     'Format',
                                     style: TextStyle(
@@ -223,8 +231,7 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
                                       ])
                                         ChoiceChip(
                                           label: Text(entry.$2),
-                                          selected:
-                                              _selectedFormat == entry.$1,
+                                          selected: _selectedFormat == entry.$1,
                                           onSelected: (_) => setState(() {
                                             _selectedFormat = entry.$1;
                                             _pickedBookId = null;
@@ -244,8 +251,8 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
                                   Wrap(
                                     spacing: 8,
                                     runSpacing: 6,
-                                    children: TbrLengthBucket.values
-                                        .map((bucket) {
+                                    children:
+                                        TbrLengthBucket.values.map((bucket) {
                                       return ChoiceChip(
                                         label: Text(bucket.label),
                                         selected: _selectedLength == bucket,
@@ -277,8 +284,8 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
                                           _pickedBookId = null;
                                         }),
                                       ),
-                                      for (final mood in TbrRouletteHelper
-                                          .moodPresets.keys)
+                                      for (final mood
+                                          in TbrRouletteHelper.moodPresets.keys)
                                         ChoiceChip(
                                           label: Text(mood),
                                           selected: _selectedMood == mood,
@@ -294,28 +301,41 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
                                   ),
                                   const SizedBox(height: 12),
                                   if (shelves.isNotEmpty) ...[
-                                    DropdownButtonFormField<String?>(
-                                      value: _selectedShelfId,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Shelf Filter',
-                                        border: OutlineInputBorder(),
-                                        isDense: true,
-                                      ),
-                                      items: [
-                                        const DropdownMenuItem<String?>(
-                                          value: null,
-                                          child: Text('All Shelves'),
-                                        ),
-                                        for (final shelf in shelves)
-                                          DropdownMenuItem<String?>(
-                                            value: shelf.id,
-                                            child: Text(shelf.name),
+                                    Builder(
+                                      builder: (context) {
+                                        final validShelfId = shelves.any(
+                                                (s) => s.id == _selectedShelfId)
+                                            ? _selectedShelfId
+                                            : null;
+                                        return DropdownButtonFormField<String?>(
+                                          value: validShelfId,
+                                          isExpanded: true,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Shelf Filter',
+                                            border: OutlineInputBorder(),
+                                            isDense: true,
                                           ),
-                                      ],
-                                      onChanged: (val) => setState(() {
-                                        _selectedShelfId = val;
-                                        _pickedBookId = null;
-                                      }),
+                                          items: [
+                                            const DropdownMenuItem<String?>(
+                                              value: null,
+                                              child: Text('All Shelves'),
+                                            ),
+                                            for (final shelf in shelves)
+                                              DropdownMenuItem<String?>(
+                                                value: shelf.id,
+                                                child: Text(
+                                                  shelf.name,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                          ],
+                                          onChanged: (val) => setState(() {
+                                            _selectedShelfId = val;
+                                            _pickedBookId = null;
+                                          }),
+                                        );
+                                      },
                                     ),
                                     const SizedBox(height: 10),
                                   ],
@@ -332,15 +352,7 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
                                       _pickedBookId = null;
                                     }),
                                   ),
-                                  const SizedBox(height: 16),
-                                  if (pickedBook != null) ...[
-                                    _buildPickedResultCard(
-                                      context,
-                                      book: pickedBook,
-                                      bookDao: bookDao,
-                                    ),
-                                    const SizedBox(height: 12),
-                                  ],
+                                  const SizedBox(height: 8),
                                 ],
                               ),
                             ),
@@ -461,9 +473,7 @@ class _TbrRouletteSheetState extends ConsumerState<TbrRouletteSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        authors.isEmpty
-                            ? 'Unknown Author'
-                            : authors.join(', '),
+                        authors.isEmpty ? 'Unknown Author' : authors.join(', '),
                         style: TextStyle(
                           fontSize: 13,
                           color: Colors.grey.shade700,

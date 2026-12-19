@@ -145,7 +145,8 @@ class ShelfPropWidget extends StatelessWidget {
               height: propHeight,
               width: propWidth,
               semanticLabel: propLabel,
-              fallbackWidget: _fallbackIcon(Icons.palette, Colors.amber.shade800,
+              fallbackWidget: _fallbackIcon(
+                  Icons.palette, Colors.amber.shade800,
                   width: propWidth, height: propHeight),
             );
           }

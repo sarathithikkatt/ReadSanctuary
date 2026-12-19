@@ -12,7 +12,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   Stream<List<Book>> watchAllBooks({bool includeDeleted = false}) {
     return (select(books)
-          ..where((t) => includeDeleted ? const Constant(true) : t.deletedAt.isNull())
+          ..where((t) =>
+              includeDeleted ? const Constant(true) : t.deletedAt.isNull())
           ..orderBy([
             (t) => OrderingTerm(expression: t.title, mode: OrderingMode.asc)
           ]))
@@ -21,7 +22,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   Future<List<Book>> getAllBooks({bool includeDeleted = false}) {
     return (select(books)
-          ..where((t) => includeDeleted ? const Constant(true) : t.deletedAt.isNull())
+          ..where((t) =>
+              includeDeleted ? const Constant(true) : t.deletedAt.isNull())
           ..orderBy([
             (t) => OrderingTerm(expression: t.title, mode: OrderingMode.asc)
           ]))
@@ -38,8 +40,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   Stream<List<Book>> watchBooksBySeries(String seriesName) {
     return (select(books)
-          ..where((t) =>
-              t.seriesName.equals(seriesName) & t.deletedAt.isNull())
+          ..where((t) => t.seriesName.equals(seriesName) & t.deletedAt.isNull())
           ..orderBy([
             (t) => OrderingTerm(
                   expression: t.seriesIndex,
@@ -52,8 +53,7 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
 
   Future<List<Book>> getBooksBySeries(String seriesName) {
     return (select(books)
-          ..where((t) =>
-              t.seriesName.equals(seriesName) & t.deletedAt.isNull())
+          ..where((t) => t.seriesName.equals(seriesName) & t.deletedAt.isNull())
           ..orderBy([
             (t) => OrderingTerm(
                   expression: t.seriesIndex,
@@ -79,9 +79,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   /// Sanitizes raw search text into valid FTS5 prefix query string,
   /// removing syntax operators and hyphens that cause SQLite syntax errors.
   static String sanitizeFtsQuery(String raw) {
-    final cleaned = raw
-        .replaceAll(RegExp(r'''[-"'*^:()\[\]{}+/~?><&|!\\]+'''), ' ')
-        .trim();
+    final cleaned =
+        raw.replaceAll(RegExp(r'''[-"'*^:()\[\]{}+/~?><&|!\\]+'''), ' ').trim();
     if (cleaned.isEmpty) return '';
     final tokens = cleaned.split(RegExp(r'\s+')).where((t) => t.isNotEmpty);
     if (tokens.isEmpty) return '';
@@ -143,8 +142,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
   }
 
   Future<void> insertBooks(List<Insertable<Book>> bookList) {
-    return batch((b) =>
-        b.insertAll(books, bookList, mode: InsertMode.insertOrReplace));
+    return batch(
+        (b) => b.insertAll(books, bookList, mode: InsertMode.insertOrReplace));
   }
 
   Future<bool> updateBook(Insertable<Book> book) {
@@ -232,7 +231,8 @@ class BookDao extends DatabaseAccessor<AppDatabase> with _$BookDaoMixin {
       BooksCompanion(
         status: Value(status),
         finishedAt: Value(finishedAt),
-        lastReadAt: status == 'reading' ? Value(now) : Value(existing?.lastReadAt),
+        lastReadAt:
+            status == 'reading' ? Value(now) : Value(existing?.lastReadAt),
         updatedAt: Value(now),
       ),
     );

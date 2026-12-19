@@ -27,7 +27,9 @@ void main() {
     await db.close();
   });
 
-  test('v3 .rsbk round-trip preserves audioPath, highlight metadata, and read_cycles idempotently', () async {
+  test(
+      'v3 .rsbk round-trip preserves audioPath, highlight metadata, and read_cycles idempotently',
+      () async {
     final now = DateTime.now().millisecondsSinceEpoch;
 
     await db.bookDao.insertBook(
@@ -101,7 +103,8 @@ void main() {
     final restoredBook = await targetDb.bookDao.getBookById('v8-book-1');
     expect(restoredBook?.audioPath, 'audiobooks/v8-book-1.m4b');
 
-    final restoredNotes = await targetDb.sessionDao.getNotesForBook('v8-book-1');
+    final restoredNotes =
+        await targetDb.sessionDao.getNotesForBook('v8-book-1');
     expect(restoredNotes.single.paragraphIndex, 2);
     expect(restoredNotes.single.highlightColor, 'mint');
     expect(restoredNotes.single.annotation, 'Favorite Rocky quote');
@@ -112,7 +115,9 @@ void main() {
     expect(restoredCycles.last.notes, 'Reread on road trip');
   });
 
-  test('fixture v2 .rsbk imports cleanly into v8 schema with empty readCycles and null highlight fields', () async {
+  test(
+      'fixture v2 .rsbk imports cleanly into v8 schema with empty readCycles and null highlight fields',
+      () async {
     final v2Fixture = {
       'schema_version': 2,
       'app_version': '1.2.0',

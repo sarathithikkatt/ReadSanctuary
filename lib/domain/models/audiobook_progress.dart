@@ -51,7 +51,11 @@ abstract final class AudiobookProgress {
       if (parts.length != 2) return null;
       final hours = int.tryParse(parts[0].trim());
       final mins = int.tryParse(parts[1].trim());
-      if (hours == null || mins == null || hours < 0 || mins < 0 || mins >= 60) {
+      if (hours == null ||
+          mins == null ||
+          hours < 0 ||
+          mins < 0 ||
+          mins >= 60) {
         return null;
       }
       return hours * 60 + mins;

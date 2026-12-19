@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../../../core/constants/reading_statuses.dart';
 import '../../../core/utils/image_storage_helper.dart';
 import '../../../data/local/database.dart';
+import '../../widgets/text_prompt_dialog.dart';
 import '../epub_reader/epub_reader_screen.dart';
 
 /// Full-featured in-app PDF reader supporting page navigation, zoom,
@@ -29,6 +30,7 @@ class PdfReaderScreen extends ConsumerStatefulWidget {
 }
 
 class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
+  late Book _currentBook;
   PDFViewController? _pdfViewController;
   String? _pdfAbsolutePath;
   int _currentPage = 0; // 0-indexed in flutter_pdfview
@@ -39,6 +41,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   int _initialStartPage = 0;
   bool _isNightMode = false;
   bool _swipeHorizontal = false;
+  BookDao? _cachedBookDao;
+  SessionDao? _cachedSessionDao;
   static const _uuid = Uuid();
 
   List<BookNote> _bookmarks = [];
@@ -46,18 +50,27 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   @override
   void initState() {
     super.initState();
+    _currentBook = widget.book;
     _sessionStartTime = DateTime.now().millisecondsSinceEpoch;
     // 0-indexed internally: page 1 in UI is index 0
-    _currentPage = (widget.book.lastReadPage > 0 ? widget.book.lastReadPage - 1 : 0);
+    _currentPage =
+        (_currentBook.lastReadPage > 0 ? _currentBook.lastReadPage - 1 : 0);
     _initialStartPage = _currentPage;
+    try {
+      _cachedBookDao = ref.read<BookDao>(bookDaoProvider);
+      _cachedSessionDao = ref.read<SessionDao>(sessionDaoProvider);
+    } catch (_) {}
     _resolvePdfPath();
     _loadBookmarks();
   }
 
+  BookDao get _bookDao => _cachedBookDao ??= ref.read<BookDao>(bookDaoProvider);
+  SessionDao get _sessionDao =>
+      _cachedSessionDao ??= ref.read<SessionDao>(sessionDaoProvider);
+
   Future<void> _loadBookmarks() async {
     try {
-      final sessionDao = ref.read(sessionDaoProvider);
-      final bms = await sessionDao.getBookmarksForBook(widget.book.id);
+      final bms = await _sessionDao.getBookmarksForBook(widget.book.id);
       if (mounted) {
         setState(() {
           _bookmarks = bms;
@@ -106,7 +119,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
           if (isZip) {
             if (mounted) {
               Navigator.of(context).pushReplacement(
-                MaterialPageRoute(builder: (_) => EpubReaderScreen(book: widget.book)),
+                MaterialPageRoute(
+                    builder: (_) => EpubReaderScreen(book: widget.book)),
               );
             }
             return;
@@ -121,14 +135,13 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
       }
 
       // Automatically update status to Currently Reading if it was TBR
-      if (widget.book.status == ReadingStatus.tbr.id) {
-        final bookDao = ref.read(bookDaoProvider);
-        await bookDao.updateBook(
-          widget.book.copyWith(
-            status: ReadingStatus.reading.id,
-            updatedAt: DateTime.now().millisecondsSinceEpoch,
-          ),
+      if (_currentBook.status == ReadingStatus.tbr.id) {
+        final promoted = _currentBook.copyWith(
+          status: ReadingStatus.reading.id,
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
         );
+        await _bookDao.updateBook(promoted);
+        _currentBook = promoted;
       }
     } catch (e) {
       if (mounted) {
@@ -156,12 +169,13 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
 
     // Only record if reader was open for at least 5 seconds
     if (durationSeconds >= 5 && endPage1 >= startPage1) {
+      final sessionDao = _cachedSessionDao;
+      if (sessionDao == null) return;
       try {
-        final sessionDao = ref.read(sessionDaoProvider);
         await sessionDao.insertSession(
           ReadingSessionsCompanion.insert(
             id: _uuid.v4(),
-            bookId: widget.book.id,
+            bookId: _currentBook.id,
             startTime: _sessionStartTime,
             durationSeconds: durationSeconds,
             startPage: startPage1,
@@ -179,20 +193,41 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
     });
 
     final humanPage = pageIndex + 1;
-    final bookDao = ref.read(bookDaoProvider);
-    await bookDao.updateBookLastReadPage(widget.book.id, humanPage);
+    await _bookDao.updateBookLastReadPage(_currentBook.id, humanPage);
+    _currentBook = _currentBook.copyWith(lastReadPage: humanPage);
 
-    // If reached last page, update status to finished
+    // If reached last page, update status to finished and log a reread cycle
+    // if the book had already been finished previously.
     if (_totalPages > 0 && humanPage >= _totalPages) {
       final now = DateTime.now().millisecondsSinceEpoch;
-      await bookDao.updateBook(
-        widget.book.copyWith(
-          status: ReadingStatus.finished.id,
-          lastReadPage: humanPage,
-          finishedAt: drift.Value(widget.book.finishedAt ?? now),
-          updatedAt: now,
-        ),
+      final finishedBook = _currentBook.copyWith(
+        status: ReadingStatus.finished.id,
+        lastReadPage: humanPage,
+        lastReadAt: drift.Value(now),
+        finishedAt: drift.Value(_currentBook.finishedAt ?? now),
+        updatedAt: now,
       );
+      await _bookDao.updateBook(finishedBook);
+
+      if (_currentBook.status != ReadingStatus.finished.id &&
+          _currentBook.finishedAt != null) {
+        final cycles = await _sessionDao.getReadCyclesForBook(_currentBook.id);
+        final nextCycle = cycles.isEmpty
+            ? 2
+            : cycles.map((c) => c.cycleNumber).reduce((a, b) => a > b ? a : b) +
+                1;
+        await _sessionDao.insertReadCycle(
+          ReadCyclesCompanion.insert(
+            id: _uuid.v4(),
+            bookId: _currentBook.id,
+            cycleNumber: drift.Value(nextCycle),
+            startedAt: drift.Value(_sessionStartTime),
+            finishedAt: drift.Value(now),
+            createdAt: now,
+          ),
+        );
+      }
+      _currentBook = finishedBook;
     }
   }
 
@@ -216,30 +251,13 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
         );
       }
     } else {
-      final noteCtrl = TextEditingController(text: 'Page $humanPage');
-      final title = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Bookmark Page $humanPage 🔖'),
-          content: TextField(
-            controller: noteCtrl,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Bookmark Label / Note (optional)',
-              hintText: 'e.g. Chapter Start, Key Quote...',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(noteCtrl.text.trim()),
-              child: const Text('Save Bookmark'),
-            ),
-          ],
-        ),
+      final title = await TextPromptDialog.show(
+        context,
+        title: 'Bookmark Page $humanPage 🔖',
+        initialValue: 'Page $humanPage',
+        labelText: 'Bookmark Label / Note (optional)',
+        hintText: 'e.g. Chapter Start, Key Quote...',
+        confirmLabel: 'Save Bookmark',
       );
 
       if (title != null && mounted) {
@@ -320,7 +338,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                         const SizedBox(height: 12),
                         const Text(
                           'No bookmarks yet.',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+                          style: TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 6),
                         Text(
@@ -358,9 +377,13 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                             ),
                           ),
                           title: Text(
-                            bm.content.isNotEmpty ? bm.content : 'Page $pageNum',
+                            bm.content.isNotEmpty
+                                ? bm.content
+                                : 'Page $pageNum',
                             style: TextStyle(
-                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                             ),
                           ),
                           subtitle: Text('Page $pageNum'),
@@ -368,10 +391,12 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.redAccent),
                                 tooltip: 'Delete bookmark',
                                 onPressed: () async {
-                                  final sessionDao = ref.read(sessionDaoProvider);
+                                  final sessionDao =
+                                      ref.read(sessionDaoProvider);
                                   await sessionDao.deleteNote(bm.id);
                                   await _loadBookmarks();
                                   setSheetState(() {});
@@ -399,37 +424,23 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
   }
 
   Future<void> _showJumpToPageDialog() async {
-    final textCtrl = TextEditingController(text: '${_currentPage + 1}');
-    final target = await showDialog<int>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Jump to Page'),
-        content: TextField(
-          controller: textCtrl,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: InputDecoration(
-            labelText: 'Page Number (1 - $_totalPages)',
-            hintText: 'Enter page',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final page = int.tryParse(textCtrl.text.trim());
-              if (page != null && page >= 1 && page <= _totalPages) {
-                Navigator.of(context).pop(page);
-              }
-            },
-            child: const Text('Go'),
-          ),
-        ],
-      ),
+    final targetStr = await TextPromptDialog.show(
+      context,
+      title: 'Jump to Page',
+      initialValue: '${_currentPage + 1}',
+      labelText: 'Page Number (1 - $_totalPages)',
+      hintText: 'Enter page',
+      confirmLabel: 'Go',
+      keyboardType: TextInputType.number,
+      validator: (trimmed) {
+        final page = int.tryParse(trimmed);
+        if (page == null || page < 1 || page > _totalPages) {
+          return 'Invalid page';
+        }
+        return null;
+      },
     );
+    final target = targetStr != null ? int.tryParse(targetStr) : null;
 
     if (target != null && _pdfViewController != null) {
       final index = target - 1;
@@ -440,7 +451,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bgColor = _isNightMode ? const Color(0xFF1E1E1E) : Colors.grey.shade200;
+    final bgColor =
+        _isNightMode ? const Color(0xFF1E1E1E) : Colors.grey.shade200;
     final displayPage = _currentPage + 1;
 
     return Scaffold(
@@ -459,7 +471,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
             if (_totalPages > 0)
               Text(
                 'Page $displayPage of $_totalPages (${((displayPage / _totalPages) * 100).toStringAsFixed(0)}%)',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.normal),
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.normal),
               ),
           ],
         ),
@@ -488,7 +501,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
             tooltip: _swipeHorizontal
                 ? 'Switch to Vertical Scroll'
                 : 'Switch to Horizontal Flip',
-            onPressed: () => setState(() => _swipeHorizontal = !_swipeHorizontal),
+            onPressed: () =>
+                setState(() => _swipeHorizontal = !_swipeHorizontal),
           ),
           IconButton(
             icon: Icon(_isNightMode ? Icons.light_mode : Icons.dark_mode),
@@ -518,7 +532,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, size: 48, color: Colors.redAccent),
+              const Icon(Icons.error_outline,
+                  size: 48, color: Colors.redAccent),
               const SizedBox(height: 16),
               Text(
                 _errorMessage!,
@@ -567,7 +582,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
       children: [
         Positioned.fill(
           child: PDFView(
-            key: ValueKey('pdf_${widget.book.id}_${_swipeHorizontal ? "h" : "v"}'),
+            key: ValueKey(
+                'pdf_${widget.book.id}_${_swipeHorizontal ? "h" : "v"}'),
             filePath: _pdfAbsolutePath!,
             enableSwipe: true,
             swipeHorizontal: _swipeHorizontal,
@@ -577,7 +593,8 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
             defaultPage: _initialStartPage,
             fitPolicy: _swipeHorizontal ? FitPolicy.BOTH : FitPolicy.WIDTH,
             nightMode: _isNightMode,
-            backgroundColor: _isNightMode ? const Color(0xFF1E1E1E) : Colors.white,
+            backgroundColor:
+                _isNightMode ? const Color(0xFF1E1E1E) : Colors.white,
             gestureRecognizers: {
               Factory<OneSequenceGestureRecognizer>(
                 () => EagerGestureRecognizer(),
@@ -680,11 +697,14 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                 Expanded(
                   child: Slider(
                     value: isReady
-                        ? displayPage.toDouble().clamp(1.0, _totalPages.toDouble())
+                        ? displayPage
+                            .toDouble()
+                            .clamp(1.0, _totalPages.toDouble())
                         : 1.0,
                     min: 1.0,
                     max: isReady ? _totalPages.toDouble() : 1.0,
-                    divisions: (isReady && _totalPages > 1) ? _totalPages - 1 : 1,
+                    divisions:
+                        (isReady && _totalPages > 1) ? _totalPages - 1 : 1,
                     label: isReady ? '$displayPage' : null,
                     onChanged: isReady
                         ? (val) {

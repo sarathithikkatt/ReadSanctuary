@@ -331,7 +331,8 @@ class _ProPaywallSheetState extends ConsumerState<ProPaywallSheet> {
 
             // Gift Redemption Option
             OutlinedButton.icon(
-              icon: const Icon(Icons.card_giftcard, size: 18, color: Colors.amber),
+              icon: const Icon(Icons.card_giftcard,
+                  size: 18, color: Colors.amber),
               label: const Text(
                 'Have a Gift Code? Redeem Here',
                 style: TextStyle(fontFamily: 'Roboto'),
@@ -347,8 +348,12 @@ class _ProPaywallSheetState extends ConsumerState<ProPaywallSheet> {
               onPressed: _isProcessing
                   ? null
                   : () async {
-                      Navigator.of(context).pop();
-                      await GiftRedeemDialog.show(context);
+                      final navigator = Navigator.of(context);
+                      final hostContext = navigator.context;
+                      navigator.pop();
+                      if (hostContext.mounted) {
+                        await GiftRedeemDialog.show(hostContext);
+                      }
                     },
             ),
 
@@ -362,7 +367,8 @@ class _ProPaywallSheetState extends ConsumerState<ProPaywallSheet> {
               const SizedBox(height: 4),
 
             TextButton(
-              onPressed: _isProcessing ? null : () => Navigator.of(context).pop(),
+              onPressed:
+                  _isProcessing ? null : () => Navigator.of(context).pop(),
               child: const Text('Maybe Later'),
             ),
           ],

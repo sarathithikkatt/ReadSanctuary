@@ -261,8 +261,8 @@ class WoodenShelfRow extends StatelessWidget {
                             return AnimatedBuilder(
                               animation: animation,
                               builder: (BuildContext context, Widget? _) {
-                                final double animValue = Curves.easeInOut
-                                    .transform(animation.value);
+                                final double animValue =
+                                    Curves.easeInOut.transform(animation.value);
                                 final double scale = 1.0 + (0.05 * animValue);
                                 return Transform.scale(
                                   scale: scale,
@@ -299,7 +299,8 @@ class WoodenShelfRow extends StatelessWidget {
                             children: items,
                           ),
                         ),
-                  if (lightingOverlay != null) Positioned.fill(child: lightingOverlay),
+                  if (lightingOverlay != null)
+                    Positioned.fill(child: lightingOverlay),
                 ],
               ),
             ),

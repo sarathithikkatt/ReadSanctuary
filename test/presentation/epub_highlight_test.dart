@@ -35,7 +35,9 @@ class _HighlightTestEpubService extends EpubService {
 
 void main() {
   group('EpubHighlightHelper Unit Tests', () {
-    test('resolveParagraphIndex matches near hintIndex first and falls back across whitespace', () {
+    test(
+        'resolveParagraphIndex matches near hintIndex first and falls back across whitespace',
+        () {
       const paragraphs = [
         'Opening line with shared phrase.',
         'Middle paragraph without match.',
@@ -60,7 +62,9 @@ void main() {
       );
     });
 
-    test('findSegments resolves non-overlapping amber/mint highlights and buildParagraphSpan attaches tap handlers', () {
+    test(
+        'findSegments resolves non-overlapping amber/mint highlights and buildParagraphSpan attaches tap handlers',
+        () {
       const paragraph = 'First memorable quote and second bright phrase here.';
       final notes = [
         const BookNote(
@@ -117,7 +121,9 @@ void main() {
     });
   });
 
-  group('EpubReaderScreen Bundled Typography & Persistent Highlights Widget Tests', () {
+  group(
+      'EpubReaderScreen Bundled Typography & Persistent Highlights Widget Tests',
+      () {
     late AppDatabase db;
     late Directory tempDir;
     late ImageStorageHelper storage;
@@ -137,8 +143,11 @@ void main() {
       }
     });
 
-    testWidgets('renders pre-saved highlights, switches to bundled AtkinsonHyperlegible font, and edits note annotation', (tester) async {
-      final pdfsDir = Directory('${tempDir.path}/pdfs')..createSync(recursive: true);
+    testWidgets(
+        'renders pre-saved highlights, switches to bundled AtkinsonHyperlegible font, and edits note annotation',
+        (tester) async {
+      final pdfsDir = Directory('${tempDir.path}/pdfs')
+        ..createSync(recursive: true);
       File('${pdfsDir.path}/hl.epub').writeAsBytesSync([1, 2, 3]);
 
       final now = DateTime.now().millisecondsSinceEpoch;
@@ -177,7 +186,8 @@ void main() {
             overrides: [
               appDatabaseProvider.overrideWithValue(db),
               imageStorageHelperProvider.overrideWithValue(storage),
-              epubServiceProvider.overrideWithValue(_HighlightTestEpubService()),
+              epubServiceProvider
+                  .overrideWithValue(_HighlightTestEpubService()),
             ],
             child: MaterialApp(home: EpubReaderScreen(book: book)),
           ),

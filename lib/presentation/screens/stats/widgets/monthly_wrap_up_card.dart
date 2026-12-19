@@ -218,8 +218,8 @@ class MonthlyWrapUpCard extends StatelessWidget {
                           Icon(
                             Icons.auto_stories_outlined,
                             size: 40,
-                            color: themeStyle.secondaryTextColor
-                                .withOpacity(0.6),
+                            color:
+                                themeStyle.secondaryTextColor.withOpacity(0.6),
                           ),
                           const SizedBox(height: 8),
                           Text(

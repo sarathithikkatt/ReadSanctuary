@@ -2,11 +2,14 @@ import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:readsanctuary/data/local/database.dart';
+// ignore: depend_on_referenced_packages
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   group('Drift Schema v6 -> v7 Migration Tests', () {
-    test('Upgrades v6 SQLite database to v7 preserving existing rows and defaulting new columns to null', () async {
+    test(
+        'Upgrades v6 SQLite database to v7 preserving existing rows and defaulting new columns to null',
+        () async {
       // Create raw in-memory SQLite database seeded with exact Schema v6 DDL
       final rawDb = sqlite.sqlite3.openInMemory();
 
@@ -47,7 +50,8 @@ void main() {
       ''');
       rawDb.execute('CREATE INDEX books_isbn13_idx ON books (isbn13);');
       rawDb.execute('CREATE INDEX books_status_idx ON books (status);');
-      rawDb.execute('CREATE INDEX books_last_read_at_idx ON books (last_read_at);');
+      rawDb.execute(
+          'CREATE INDEX books_last_read_at_idx ON books (last_read_at);');
 
       rawDb.execute('''
         CREATE TABLE shelves (
@@ -62,7 +66,8 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute('CREATE INDEX shelves_sort_order_idx ON shelves (sort_order);');
+      rawDb.execute(
+          'CREATE INDEX shelves_sort_order_idx ON shelves (sort_order);');
 
       rawDb.execute('''
         CREATE TABLE shelf_items (
@@ -76,8 +81,10 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute('CREATE INDEX shelf_items_shelf_idx ON shelf_items (shelf_id, position_index);');
-      rawDb.execute('CREATE INDEX shelf_items_book_idx ON shelf_items (book_id);');
+      rawDb.execute(
+          'CREATE INDEX shelf_items_shelf_idx ON shelf_items (shelf_id, position_index);');
+      rawDb.execute(
+          'CREATE INDEX shelf_items_book_idx ON shelf_items (book_id);');
 
       rawDb.execute('''
         CREATE TABLE reading_sessions (
@@ -90,8 +97,10 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute('CREATE INDEX reading_sessions_book_idx ON reading_sessions (book_id);');
-      rawDb.execute('CREATE INDEX reading_sessions_time_idx ON reading_sessions (start_time);');
+      rawDb.execute(
+          'CREATE INDEX reading_sessions_book_idx ON reading_sessions (book_id);');
+      rawDb.execute(
+          'CREATE INDEX reading_sessions_time_idx ON reading_sessions (start_time);');
 
       rawDb.execute('''
         CREATE TABLE book_notes (
@@ -104,7 +113,8 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute('CREATE INDEX book_notes_book_idx ON book_notes (book_id);');
+      rawDb
+          .execute('CREATE INDEX book_notes_book_idx ON book_notes (book_id);');
 
       rawDb.execute('''
         CREATE TABLE book_shelves (
@@ -113,7 +123,8 @@ void main() {
           PRIMARY KEY (book_id, shelf_id)
         );
       ''');
-      rawDb.execute('CREATE INDEX book_shelves_shelf_idx ON book_shelves (shelf_id);');
+      rawDb.execute(
+          'CREATE INDEX book_shelves_shelf_idx ON book_shelves (shelf_id);');
 
       // Seed v6 rows
       rawDb.execute('''

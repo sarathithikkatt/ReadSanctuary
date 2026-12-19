@@ -64,7 +64,8 @@ class CustomPropsNotifier extends StateNotifier<List<CustomPropItem>> {
       if (rawJson != null && rawJson.isNotEmpty) {
         final List<dynamic> decoded = jsonDecode(rawJson);
         final list = decoded
-            .map((item) => CustomPropItem.fromJson(item as Map<String, dynamic>))
+            .map(
+                (item) => CustomPropItem.fromJson(item as Map<String, dynamic>))
             .toList();
         _updateCache(list);
         state = list;
@@ -112,12 +113,13 @@ class CustomPropsNotifier extends StateNotifier<List<CustomPropItem>> {
 
   /// Deletes a custom prop and removes its image file.
   Future<void> deleteProp(String id) async {
-    final item = state.firstWhere((p) => p.id == id, orElse: () => const CustomPropItem(
-      id: '',
-      name: '',
-      relativeImagePath: '',
-      createdAt: 0,
-    ));
+    final item = state.firstWhere((p) => p.id == id,
+        orElse: () => const CustomPropItem(
+              id: '',
+              name: '',
+              relativeImagePath: '',
+              createdAt: 0,
+            ));
 
     if (item.id.isNotEmpty && item.relativeImagePath.isNotEmpty) {
       try {

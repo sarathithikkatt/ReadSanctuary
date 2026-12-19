@@ -11,8 +11,7 @@ import 'offline_voucher_verifier.dart';
 class RevenueCatConfig {
   static const String androidApiKey =
       String.fromEnvironment('REVENUECAT_ANDROID_KEY');
-  static const String iosApiKey =
-      String.fromEnvironment('REVENUECAT_IOS_KEY');
+  static const String iosApiKey = String.fromEnvironment('REVENUECAT_IOS_KEY');
   static const String macosApiKey =
       String.fromEnvironment('REVENUECAT_MACOS_KEY');
   static const String sharedApiKey =
@@ -195,7 +194,8 @@ class ProUserNotifier extends StateNotifier<bool> {
       expSeconds: payload.exp,
     );
     state = true;
-    _logger?.info('ProUserNotifier', 'Redeemed offline Pro voucher ${payload.id}');
+    _logger?.info(
+        'ProUserNotifier', 'Redeemed offline Pro voucher ${payload.id}');
     return true;
   }
 

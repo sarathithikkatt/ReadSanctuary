@@ -178,53 +178,64 @@ class BookCoverTiltWidget extends StatelessWidget {
         Container(
           color: Color(spineColorHex).withOpacity(0.55),
         ),
-        // Centered typography with gold foil frame effect
+        // Centered typography with gold foil frame effect (scales down safely inside fixed cover sizes)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 14.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                maxLines: 4,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Color(spineTextHex),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12.0,
-                  shadows: [
-                    Shadow(
-                      color: Colors.black.withOpacity(0.6),
-                      blurRadius: 4.0,
-                      offset: const Offset(1, 1),
-                    ),
-                  ],
-                ),
-              ),
-              if (author.isNotEmpty) ...[
-                const SizedBox(height: 8.0),
-                Text(
-                  author,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Color(spineTextHex).withOpacity(0.9),
-                    fontSize: 10.0,
-                    fontStyle: FontStyle.italic,
-                    shadows: [
-                      Shadow(
-                        color: Colors.black.withOpacity(0.6),
-                        blurRadius: 4.0,
-                        offset: const Offset(1, 1),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Color(spineTextHex),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.0,
+                          shadows: [
+                            Shadow(
+                              color: Colors.black.withOpacity(0.6),
+                              blurRadius: 4.0,
+                              offset: const Offset(1, 1),
+                            ),
+                          ],
+                        ),
                       ),
+                      if (author.isNotEmpty) ...[
+                        const SizedBox(height: 8.0),
+                        Text(
+                          author,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Color(spineTextHex).withOpacity(0.9),
+                            fontSize: 10.0,
+                            fontStyle: FontStyle.italic,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black.withOpacity(0.6),
+                                blurRadius: 4.0,
+                                offset: const Offset(1, 1),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              ],
-            ],
+              ),
+            ),
           ),
         ),
       ],

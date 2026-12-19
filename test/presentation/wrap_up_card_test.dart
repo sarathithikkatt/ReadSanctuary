@@ -36,7 +36,8 @@ Book _makeBook(int index, {int? spineColorHex}) {
 
 void main() {
   group('MonthlyWrapUpCard Widget Tests', () {
-    testWidgets('renders cleanly with 0 books across all 3 theme styles', (tester) async {
+    testWidgets('renders cleanly with 0 books across all 3 theme styles',
+        (tester) async {
       for (final style in WrapUpThemeStyle.values) {
         await tester.pumpWidget(
           MaterialApp(
@@ -64,11 +65,13 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('March 2026'), findsOneWidget);
         expect(find.text('0 Books'), findsOneWidget);
-        expect(find.text('No finished books logged for this period yet.'), findsOneWidget);
+        expect(find.text('No finished books logged for this period yet.'),
+            findsOneWidget);
       }
     });
 
-    testWidgets('renders 3 books across all 3 theme styles without overflow', (tester) async {
+    testWidgets('renders 3 books across all 3 theme styles without overflow',
+        (tester) async {
       final books = List.generate(3, (i) => _makeBook(i + 1));
 
       for (final style in WrapUpThemeStyle.values) {
@@ -102,13 +105,16 @@ void main() {
         expect(find.text('12d'), findsOneWidget);
 
         for (final book in books) {
-          expect(find.byKey(ValueKey('wrap_up_tile_${book.id}')), findsOneWidget);
+          expect(
+              find.byKey(ValueKey('wrap_up_tile_${book.id}')), findsOneWidget);
         }
         expect(find.textContaining('more finished'), findsNothing);
       }
     });
 
-    testWidgets('caps cover grid cleanly at 6 tiles when 10 books are passed across all themes & 9:16', (tester) async {
+    testWidgets(
+        'caps cover grid cleanly at 6 tiles when 10 books are passed across all themes & 9:16',
+        (tester) async {
       final books = List.generate(10, (i) => _makeBook(i + 1));
 
       for (final style in WrapUpThemeStyle.values) {
@@ -141,10 +147,12 @@ void main() {
         expect(find.text('+4 more finished'), findsOneWidget);
 
         for (int i = 1; i <= 6; i++) {
-          expect(find.byKey(ValueKey('wrap_up_tile_wrap-book-$i')), findsOneWidget);
+          expect(find.byKey(ValueKey('wrap_up_tile_wrap-book-$i')),
+              findsOneWidget);
         }
         for (int i = 7; i <= 10; i++) {
-          expect(find.byKey(ValueKey('wrap_up_tile_wrap-book-$i')), findsNothing);
+          expect(
+              find.byKey(ValueKey('wrap_up_tile_wrap-book-$i')), findsNothing);
         }
       }
 
@@ -176,7 +184,9 @@ void main() {
       expect(find.text('+4 more finished'), findsOneWidget);
     });
 
-    testWidgets('WrapUpExporter captures RepaintBoundary at 3.0x pixelRatio as PNG bytes', (tester) async {
+    testWidgets(
+        'WrapUpExporter captures RepaintBoundary at 3.0x pixelRatio as PNG bytes',
+        (tester) async {
       final repaintKey = GlobalKey();
       final books = List.generate(4, (i) => _makeBook(i + 1));
 

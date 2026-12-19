@@ -42,7 +42,7 @@ All checks below passed against the current codebase:
 - **Static Analysis (`lib/`, `tool/`, `integration_test/`, `test_driver/`)**: `flutter analyze --no-pub --fatal-infos --fatal-warnings lib/ tool/ integration_test/ test_driver/` (plus Phases 6 & 7 test suites) reports **0 issues**.
 - **Automated Test Suite (`test/`)**: `60` test files (`59` offline suites passing **229 test cases** with `flutter test --no-pub --exclude-tags integration`, plus `1` tagged live API test `test/data/live_integrations_test.dart`).
 - **Windows Desktop Scale Benchmark (`integration_test/large_library_perf_test.dart`)**: Seeded `2,000` books, `50` shelves, and `5,000` notes on `windows-x64` — measured **12.35 ms** average FTS5 query latency and **14.07 ms** build / **13.85 ms** raster average across 225 scroll frames.
-- **Visual E2E & Accessibility**: **35 screenshots** verified across 12 per-screen folders via `test/presentation/full_e2e_screenshots_test.dart` (`430×932` @ `2.0x`), plus WCAG contrast, labeled tap-target, golden wrap-up, and `2.0x` Dynamic Type coverage in `test/presentation/accessibility_test.dart` and `test/presentation/wrap_up_card_test.dart`.
+- **Visual E2E & Accessibility**: **48 screenshots** verified across 12 per-screen folders via `test/presentation/full_e2e_screenshots_test.dart` (`430×932` @ `2.0x`), plus WCAG contrast, labeled tap-target, golden wrap-up, and `2.0x` Dynamic Type coverage in `test/presentation/accessibility_test.dart` and `test/presentation/wrap_up_card_test.dart`.
 - **Markdown Link Integrity**: `dart run tool/check_markdown_links.dart` validates all relative asset paths and `#anchor` links cleanly.
 
 ---

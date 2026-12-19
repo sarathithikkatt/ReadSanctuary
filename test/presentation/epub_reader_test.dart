@@ -62,7 +62,8 @@ void main() {
   });
 
   group('EpubReaderScreen Paragraph Resume & Quote Selection Tests', () {
-    test('Unit: persists and restores chapter & paragraph index on reopen', () async {
+    test('Unit: persists and restores chapter & paragraph index on reopen',
+        () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       await db.bookDao.insertBook(
         BooksCompanion.insert(
@@ -97,10 +98,11 @@ void main() {
     });
 
     testWidgets(
-      'Widget: selecting text inside SelectionArea and tapping Save Quote inserts book_notes quote row',
-      variant: TargetPlatformVariant.only(TargetPlatform.android),
-      (tester) async {
-      final pdfsDir = Directory('${tempDir.path}/pdfs')..createSync(recursive: true);
+        'Widget: selecting text inside SelectionArea and tapping Save Quote inserts book_notes quote row',
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+        (tester) async {
+      final pdfsDir = Directory('${tempDir.path}/pdfs')
+        ..createSync(recursive: true);
       File('${pdfsDir.path}/quote-test.epub').writeAsBytesSync([1, 2, 3]);
 
       final now = DateTime.now().millisecondsSinceEpoch;

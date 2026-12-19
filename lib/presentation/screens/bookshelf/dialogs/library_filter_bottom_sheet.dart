@@ -82,8 +82,8 @@ class LibraryFilterBottomSheet extends ConsumerWidget {
           Wrap(
             spacing: 8,
             children: [
-              _buildChoiceChip('All', state.status == null,
-                  () => notifier.setStatus(null)),
+              _buildChoiceChip(
+                  'All', state.status == null, () => notifier.setStatus(null)),
               _buildChoiceChip('Reading', state.status == 'reading',
                   () => notifier.setStatus('reading')),
               _buildChoiceChip('Finished', state.status == 'finished',
@@ -191,9 +191,7 @@ class LibraryFilterBottomSheet extends ConsumerWidget {
             title: Text(label),
             trailing: state.sortBy == field
                 ? Icon(
-                    state.ascending
-                        ? Icons.arrow_upward
-                        : Icons.arrow_downward,
+                    state.ascending ? Icons.arrow_upward : Icons.arrow_downward,
                     color: AppColors.primaryBurgundy,
                   )
                 : null,

@@ -55,7 +55,8 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
           backgroundColor: Colors.amber,
           content: Text(
             '🎉 Gift Code Accepted! ReadSanctuary Pro is now unlocked for life!',
-            style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
+            style:
+                TextStyle(color: Colors.black87, fontWeight: FontWeight.bold),
           ),
           duration: Duration(seconds: 4),
         ),
@@ -82,7 +83,8 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
               color: Colors.amber.withOpacity(0.15),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.card_giftcard, color: Colors.amber, size: 28),
+            child:
+                const Icon(Icons.card_giftcard, color: Colors.amber, size: 28),
           ),
           const SizedBox(width: 12),
           const Expanded(
@@ -100,7 +102,8 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
           children: [
             Text(
               'Have a signed ReadSanctuary Pro voucher token from a book club, gift pass, or supporter grant? Paste it below to unlock Pro offline.',
-              style: TextStyle(fontSize: 13.5, color: Colors.grey.shade700, height: 1.4),
+              style: TextStyle(
+                  fontSize: 13.5, color: Colors.grey.shade700, height: 1.4),
             ),
             const SizedBox(height: 20),
             TextField(
@@ -114,7 +117,8 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
                 labelText: 'Signed Voucher Token',
                 hintText: 'RS1.<payload>.<signature>',
                 prefixIcon: const Icon(Icons.vpn_key_outlined),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 errorText: _errorMessage,
               ),
               onSubmitted: (_) => _handleRedeem(),
@@ -124,21 +128,24 @@ class _GiftRedeemDialogState extends ConsumerState<GiftRedeemDialog> {
       ),
       actions: [
         TextButton(
-          onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(false),
+          onPressed:
+              _isSubmitting ? null : () => Navigator.of(context).pop(false),
           child: const Text('Cancel'),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF6B1D2F),
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onPressed: _isSubmitting ? null : _handleRedeem,
           child: _isSubmitting
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
                 )
               : const Text('Unlock Pro'),
         ),

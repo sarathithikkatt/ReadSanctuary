@@ -33,7 +33,9 @@ class _DiagnosticLogsScreenState extends ConsumerState<DiagnosticLogsScreen> {
   }
 
   Future<void> _loadLogs() async {
-    setState(() => _loading = true);
+    if (!_loading && mounted) {
+      setState(() => _loading = true);
+    }
     final service = ref.read(diagnosticLogServiceProvider);
     final entries = await service.getEntries(levelFilter: _selectedLevel);
     final sizeBytes = await service.getLogSizeBytes();
@@ -86,7 +88,8 @@ class _DiagnosticLogsScreenState extends ConsumerState<DiagnosticLogsScreen> {
         await targetFile.writeAsString(report);
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Exported diagnostic log to ${targetFile.path}')),
+          SnackBar(
+              content: Text('Exported diagnostic log to ${targetFile.path}')),
         );
       }
     } catch (e, st) {

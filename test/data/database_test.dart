@@ -81,7 +81,9 @@ void main() {
       expect(afterDelete, isNull);
     });
 
-    test('Can save and update granular sub-ratings (plot, characters, writing, pacing)', () async {
+    test(
+        'Can save and update granular sub-ratings (plot, characters, writing, pacing)',
+        () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       final bookId = uuid.v4();
 

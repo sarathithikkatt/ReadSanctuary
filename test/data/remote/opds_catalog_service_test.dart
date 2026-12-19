@@ -43,7 +43,9 @@ void main() {
 </feed>
 ''';
 
-    test('Parses OPDS nav collections, resolves relative Calibre URLs, prioritizes EPUB, and builds search URL', () {
+    test(
+        'Parses OPDS nav collections, resolves relative Calibre URLs, prioritizes EPUB, and builds search URL',
+        () {
       final feed = OpdsCatalogService.parseFeed(
         sampleCalibreOpds,
         baseUrl: 'http://192.168.1.50:8080/opds',
@@ -82,9 +84,10 @@ void main() {
       );
     });
 
-    test('fetchFeed raises OpdsAuthRequiredException on 401 and downloads authenticated EPUB into local storage', () async {
-      final tempDir =
-          Directory.systemTemp.createTempSync('opds_service_test_');
+    test(
+        'fetchFeed raises OpdsAuthRequiredException on 401 and downloads authenticated EPUB into local storage',
+        () async {
+      final tempDir = Directory.systemTemp.createTempSync('opds_service_test_');
       addTearDown(() async {
         if (await tempDir.exists()) {
           await tempDir.delete(recursive: true);
@@ -102,8 +105,7 @@ void main() {
         ),
       ).thenAnswer(
         (_) async => Response<String>(
-          requestOptions:
-              RequestOptions(path: 'http://192.168.1.50:8080/opds'),
+          requestOptions: RequestOptions(path: 'http://192.168.1.50:8080/opds'),
           statusCode: 401,
           data: '',
         ),
@@ -152,7 +154,8 @@ void main() {
   });
 
   group('OpdsBrowserScreen Widget Tests', () {
-    testWidgets('Renders OPDS navigation subsections and EPUB/PDF acquisition badges',
+    testWidgets(
+        'Renders OPDS navigation subsections and EPUB/PDF acquisition badges',
         (tester) async {
       const feed = OpdsFeed(
         title: 'Calibre Feed',

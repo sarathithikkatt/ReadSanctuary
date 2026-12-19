@@ -243,7 +243,9 @@ class _LendingDashboardScreenState
               icon: const Icon(Icons.filter_alt_outlined, size: 18),
               label: const Text('Apply Overdue Filter in Library'),
               onPressed: () {
-                ref.read(libraryFilterProvider.notifier).setOverdueLentOnly(true);
+                ref
+                    .read(libraryFilterProvider.notifier)
+                    .setOverdueLentOnly(true);
                 Navigator.of(context).pop(true);
               },
             ),
