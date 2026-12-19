@@ -122,8 +122,8 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute(
-          'CREATE INDEX book_notes_book_idx ON book_notes (book_id);');
+      rawDb
+          .execute('CREATE INDEX book_notes_book_idx ON book_notes (book_id);');
 
       rawDb.execute('''
         CREATE TABLE book_shelves (

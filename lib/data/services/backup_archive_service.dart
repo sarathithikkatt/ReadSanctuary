@@ -113,7 +113,8 @@ class BackupArchiveService {
     final manifestJson = jsonDecode(manifestContent) as Map<String, dynamic>;
     final manifest = BackupManifest.fromJson(manifestJson);
 
-    if (manifest.appName != 'ReadSanctuary' && manifest.appName != 'ShelfCraft') {
+    if (manifest.appName != 'ReadSanctuary' &&
+        manifest.appName != 'ShelfCraft') {
       throw FormatException(
           'Incompatible backup from application: ${manifest.appName}');
     }
@@ -142,7 +143,8 @@ class BackupArchiveService {
     for (final file in archive) {
       if (file.isFile) {
         final outPath = p.canonicalize(p.join(targetDirectory.path, file.name));
-        if (!p.isWithin(targetCanonical, outPath) && outPath != targetCanonical) {
+        if (!p.isWithin(targetCanonical, outPath) &&
+            outPath != targetCanonical) {
           throw FormatException(
               'Zip-Slip security error: Path traversal detected for entry "${file.name}"');
         }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/local/database.dart';
+import '../../widgets/text_prompt_dialog.dart';
 import 'dialogs/add_shelf_dialog.dart';
 
 /// Screen allowing users to create, rename, delete, and drag-and-drop reorder custom shelves (categories).
@@ -45,9 +46,10 @@ class ManageShelvesScreen extends ConsumerWidget {
             itemCount: shelves.length,
             onReorder: (oldIndex, newIndex) async {
               if (newIndex > oldIndex) newIndex--;
-              final item = shelves.removeAt(oldIndex);
-              shelves.insert(newIndex, item);
-              final idsInOrder = shelves.map((s) => s.id).toList();
+              final reordered = List<Shelf>.from(shelves);
+              final item = reordered.removeAt(oldIndex);
+              reordered.insert(newIndex, item);
+              final idsInOrder = reordered.map((s) => s.id).toList();
               await shelfDao.reorderShelves(idsInOrder);
             },
             itemBuilder: (context, index) {
@@ -63,7 +65,8 @@ class ManageShelvesScreen extends ConsumerWidget {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.edit_outlined, size: 20),
-                      onPressed: () => _showRenameDialog(context, shelfDao, shelf),
+                      onPressed: () =>
+                          _showRenameDialog(context, shelfDao, shelf),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline,
@@ -80,38 +83,21 @@ class ManageShelvesScreen extends ConsumerWidget {
     );
   }
 
-  void _showRenameDialog(
-      BuildContext context, ShelfDao shelfDao, Shelf shelf) {
-    final controller = TextEditingController(text: shelf.name);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Rename Shelf'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Shelf Name'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primaryBurgundy),
-            onPressed: () async {
-              final newName = controller.text.trim();
-              if (newName.isNotEmpty) {
-                await shelfDao.updateShelf(shelf.copyWith(name: newName));
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Save', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
+  Future<void> _showRenameDialog(
+      BuildContext context, ShelfDao shelfDao, Shelf shelf) async {
+    final newName = await TextPromptDialog.show(
+      context,
+      title: 'Rename Shelf',
+      initialValue: shelf.name,
+      labelText: 'Shelf Name',
+      confirmLabel: 'Save',
+      confirmStyle:
+          ElevatedButton.styleFrom(backgroundColor: AppColors.primaryBurgundy),
+      confirmTextStyle: const TextStyle(color: Colors.white),
     );
+    if (newName != null && newName.isNotEmpty) {
+      await shelfDao.updateShelf(shelf.copyWith(name: newName));
+    }
   }
 
   void _confirmDelete(BuildContext context, ShelfDao shelfDao, Shelf shelf) {

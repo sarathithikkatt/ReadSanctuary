@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:csv/csv.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
@@ -395,7 +394,8 @@ class CsvImportService {
     }
 
     double? ratingPacing;
-    final ratingPacingRaw = getCol(['rating pacing', 'pacing rating', 'pacing']);
+    final ratingPacingRaw =
+        getCol(['rating pacing', 'pacing rating', 'pacing']);
     if (ratingPacingRaw != null) {
       final parsed = double.tryParse(ratingPacingRaw);
       if (parsed != null && parsed > 0.0) ratingPacing = parsed;
@@ -486,25 +486,7 @@ class CsvImportService {
 
   /// Procedural spine colors palette for handsome out-of-the-box shelf rendering.
   SpineColors _generateSpineColors(String seed) {
-    const palette = [
-      Color(0xFF2C3E50), // Navy
-      Color(0xFF8B0000), // Crimson
-      Color(0xFF2E4053), // Slate
-      Color(0xFF1E8449), // Forest Green
-      Color(0xFF6C3483), // Royal Purple
-      Color(0xFF935116), // Leather Brown
-      Color(0xFF1F618D), // Ocean Blue
-      Color(0xFF78281F), // Dark Mahogany
-      Color(0xFF117A65), // Dark Teal
-      Color(0xFF4A235A), // Deep Plum
-    ];
-
-    int hash = 0;
-    for (int i = 0; i < seed.length; i++) {
-      hash = (hash * 31 + seed.codeUnitAt(i)) & 0xFFFFFFFF;
-    }
-    final color = palette[hash.abs() % palette.length];
-    return ColorExtractor.fromColor(color);
+    return ColorExtractor.generateFromTitle(seed);
   }
 
   /// Exports a list of [Book] entities to standard RFC-4180 CSV format.
@@ -620,8 +602,10 @@ class CsvImportService {
             isbn13: isbn,
             title: title,
             authors: candidate.authors.value,
-            pageCount: candidate.pageCount.present ? candidate.pageCount.value : 250,
-            format: candidate.format.present ? candidate.format.value : 'paperback',
+            pageCount:
+                candidate.pageCount.present ? candidate.pageCount.value : 250,
+            format:
+                candidate.format.present ? candidate.format.value : 'paperback',
             status: candidate.status.value,
             lastReadPage: 1,
             spineColorHex: candidate.spineColorHex.value,

@@ -34,12 +34,13 @@ void main() {
       expect(sanitized, isNot(contains('supersecret123')));
     });
 
-    test('persists, reloads across instances, filters by level, exports, and clears', () async {
+    test(
+        'persists, reloads across instances, filters by level, exports, and clears',
+        () async {
       var tick = 0;
       final service = DiagnosticLogService(
         baseDirProvider: () async => tempDir,
-        clock: () =>
-            DateTime.utc(2026, 12, 19, 10, 0, tick++),
+        clock: () => DateTime.utc(2026, 12, 19, 10, 0, tick++),
       );
 
       await service.info('AppBootstrap', 'Started cleanly');
@@ -81,7 +82,8 @@ void main() {
       expect(await reloaded.getLogSizeBytes(), 0);
     });
 
-    test('enforces maxEntries ring buffer and compacts oversized files', () async {
+    test('enforces maxEntries ring buffer and compacts oversized files',
+        () async {
       final service = DiagnosticLogService(
         baseDirProvider: () async => tempDir,
         maxEntries: 5,

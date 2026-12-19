@@ -18,9 +18,6 @@ class StreakCardsRow extends StatelessWidget {
         // Current Streak
         Expanded(
           child: Card(
-            elevation: 2,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             color: Colors.amber.shade50,
             child: Padding(
               padding: const EdgeInsets.all(16.0),
@@ -39,9 +36,7 @@ class StreakCardsRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    streak.isTodayCompleted
-                        ? 'Read Today'
-                        : 'Today Pending',
+                    streak.isTodayCompleted ? 'Read Today' : 'Today Pending',
                     style:
                         TextStyle(fontSize: 12, color: Colors.amber.shade900),
                     maxLines: 1,
@@ -57,9 +52,6 @@ class StreakCardsRow extends StatelessWidget {
         // Longest Streak
         Expanded(
           child: Card(
-            elevation: 2,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             color: Colors.blue.shade50,
             child: Padding(
               padding: const EdgeInsets.all(16.0),

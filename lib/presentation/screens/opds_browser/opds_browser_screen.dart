@@ -35,7 +35,8 @@ class _OpdsBrowserScreenState extends ConsumerState<OpdsBrowserScreen> {
   static const _uuid = Uuid();
   final TextEditingController _searchCtrl = TextEditingController();
   final List<OpdsFeed> _history = [];
-  List<OpdsCatalogSource> _catalogs = List.from(OpdsCatalogService.builtInCatalogs);
+  List<OpdsCatalogSource> _catalogs =
+      List.from(OpdsCatalogService.builtInCatalogs);
   OpdsCatalogSource? _activeCatalog;
   String? _sessionPassword;
   OpdsFeed? _currentFeed;
@@ -231,9 +232,8 @@ class _OpdsBrowserScreenState extends ConsumerState<OpdsBrowserScreen> {
                 ctx,
                 OpdsCatalogSource(
                   id: _uuid.v4(),
-                  name: nameCtrl.text.trim().isEmpty
-                      ? url
-                      : nameCtrl.text.trim(),
+                  name:
+                      nameCtrl.text.trim().isEmpty ? url : nameCtrl.text.trim(),
                   url: url,
                   username: userCtrl.text.trim().isEmpty
                       ? null
@@ -627,8 +627,7 @@ class _OpdsBrowserScreenState extends ConsumerState<OpdsBrowserScreen> {
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (entry.authors.isNotEmpty)
-                  Text(entry.authors.join(', ')),
+                if (entry.authors.isNotEmpty) Text(entry.authors.join(', ')),
                 if (entry.summary != null && entry.summary!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),

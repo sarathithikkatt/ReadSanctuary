@@ -55,8 +55,12 @@ class PropSelectionSheet extends ConsumerWidget {
     String? title,
   }) async {
     if (ProFeatureGate.requiresProForProp(propId, isProUser)) {
+      final hostContext = Navigator.of(context).context;
       Navigator.of(context).pop();
-      ProPaywallSheet.show(context, 'Decorative Prop "${title ?? propId}"');
+      if (hostContext.mounted) {
+        ProPaywallSheet.show(
+            hostContext, 'Decorative Prop "${title ?? propId}"');
+      }
       return;
     }
 
@@ -237,7 +241,8 @@ class PropSelectionSheet extends ConsumerWidget {
                     ),
                   ),
                 ),
-                ...customProps.map((prop) => _buildCustomPropTile(context, ref, prop)),
+                ...customProps
+                    .map((prop) => _buildCustomPropTile(context, ref, prop)),
               ],
 
               // Section: Built-in Catalog
@@ -304,7 +309,8 @@ class PropSelectionSheet extends ConsumerWidget {
             context: context,
             builder: (ctx) => AlertDialog(
               title: const Text('Delete Custom Prop?'),
-              content: Text('Remove "${prop.name}" from your custom props list?'),
+              content:
+                  Text('Remove "${prop.name}" from your custom props list?'),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(false),
@@ -312,7 +318,8 @@ class PropSelectionSheet extends ConsumerWidget {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('Delete', style: TextStyle(color: Colors.red)),
+                  child:
+                      const Text('Delete', style: TextStyle(color: Colors.red)),
                 ),
               ],
             ),

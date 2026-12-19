@@ -92,7 +92,8 @@ class ReadCyclesSection extends ConsumerWidget {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Started reread for "${book.title}"! Original finish preserved.'),
+          content: Text(
+              'Started reread for "${book.title}"! Original finish preserved.'),
         ),
       );
     }
@@ -237,42 +238,45 @@ class ReadCyclesSection extends ConsumerWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                const Text(
-                  'Read History & Rereads',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isFinished)
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  const Text(
+                    'Read History & Rereads',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (isFinished)
+                        TextButton.icon(
+                          icon: const Icon(Icons.replay, size: 16),
+                          label: const Text('Start Reread',
+                              style: TextStyle(fontSize: 12)),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: () => _startReread(context, ref, cycles),
+                        ),
                       TextButton.icon(
-                        icon: const Icon(Icons.replay, size: 16),
-                        label: const Text('Start Reread',
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Log Read',
                             style: TextStyle(fontSize: 12)),
                         style: TextButton.styleFrom(
                           visualDensity: VisualDensity.compact,
                         ),
-                        onPressed: () => _startReread(context, ref, cycles),
+                        onPressed: () =>
+                            _showLogCycleDialog(context, ref, cycles),
                       ),
-                    TextButton.icon(
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Log Read',
-                          style: TextStyle(fontSize: 12)),
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      onPressed: () =>
-                          _showLogCycleDialog(context, ref, cycles),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 8),
             if (cycles.isEmpty)
@@ -299,12 +303,8 @@ class ReadCyclesSection extends ConsumerWidget {
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, idx) {
                   final cycle = cycles[idx];
-                  final finishText = cycle.finishedAt != null
-                      ? DateFormat.yMMMd().format(
-                          DateTime.fromMillisecondsSinceEpoch(
-                            cycle.finishedAt!,
-                          ),
-                        )
+                  final statusLabel = cycle.finishedAt != null
+                      ? 'Finished ${DateFormat.yMMMd().format(DateTime.fromMillisecondsSinceEpoch(cycle.finishedAt!))}'
                       : 'In progress';
                   return Container(
                     decoration: BoxDecoration(
@@ -327,7 +327,7 @@ class ReadCyclesSection extends ConsumerWidget {
                         ),
                       ),
                       title: Text(
-                        'Read #${cycle.cycleNumber} • Finished $finishText',
+                        'Read #${cycle.cycleNumber} • $statusLabel',
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
@@ -349,14 +349,25 @@ class ReadCyclesSection extends ConsumerWidget {
                         children: [
                           if (cycle.rating != null)
                             Padding(
-                              padding: const EdgeInsets.only(right: 6),
-                              child: Text(
-                                '${cycle.rating!.toStringAsFixed(1)} ★',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                  color: Color(0xFFB45309),
-                                ),
+                              padding: const EdgeInsets.only(right: 4),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    cycle.rating!.toStringAsFixed(1),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: Color(0xFFB45309),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    size: 15,
+                                    color: Color(0xFFB45309),
+                                  ),
+                                ],
                               ),
                             ),
                           IconButton(

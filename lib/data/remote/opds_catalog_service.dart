@@ -175,7 +175,8 @@ class OpdsCatalogService {
                 receiveTimeout: const Duration(seconds: 25),
                 followRedirects: true,
                 headers: const {
-                  'Accept': 'application/atom+xml, application/xml, text/xml, */*',
+                  'Accept':
+                      'application/atom+xml, application/xml, text/xml, */*',
                   'User-Agent': 'ReadSanctuary/1.3 (OPDS Client)',
                 },
               ),
@@ -190,7 +191,8 @@ class OpdsCatalogService {
     if (username == null || username.trim().isEmpty) {
       return const {};
     }
-    final token = base64Encode(utf8.encode('${username.trim()}:${password ?? ''}'));
+    final token =
+        base64Encode(utf8.encode('${username.trim()}:${password ?? ''}'));
     return {'Authorization': 'Basic $token'};
   }
 
@@ -261,8 +263,8 @@ class OpdsCatalogService {
           entryElem.findElements('title').firstOrNull?.innerText.trim() ?? '';
       if (title.isEmpty) continue;
 
-      final id = entryElem.findElements('id').firstOrNull?.innerText.trim() ??
-          title;
+      final id =
+          entryElem.findElements('id').firstOrNull?.innerText.trim() ?? title;
 
       final authors = <String>[];
       for (final authorElem in entryElem.findElements('author')) {
@@ -393,7 +395,8 @@ class OpdsCatalogService {
         throw const OpdsAuthRequiredException();
       }
       if (response.statusCode == null || response.statusCode! >= 400) {
-        throw StateError('HTTP ${response.statusCode ?? 'error'} from OPDS feed');
+        throw StateError(
+            'HTTP ${response.statusCode ?? 'error'} from OPDS feed');
       }
       return parseFeed(response.data ?? '', baseUrl: url);
     } on DioException catch (e) {

@@ -17,8 +17,8 @@ abstract final class AppTheme {
       fontFamily: 'Roboto',
       fontFamilyFallback: const ['Roboto'],
       textTheme: Typography.material2021().black.apply(
-        fontFamily: 'Roboto',
-      ),
+            fontFamily: 'Roboto',
+          ),
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.scaffoldBackground,
       appBarTheme: const AppBarTheme(

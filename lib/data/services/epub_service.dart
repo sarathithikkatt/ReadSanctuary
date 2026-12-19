@@ -19,7 +19,9 @@ class EpubChapter {
 
   /// Approximate word count for this chapter.
   int get wordCount => paragraphs.fold(
-      0, (sum, p) => sum + p.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length);
+      0,
+      (sum, p) =>
+          sum + p.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length);
 }
 
 /// Represents an unpacked and parsed EPUB eBook.
@@ -59,7 +61,8 @@ class EpubService {
     // 2. Locate META-INF/container.xml to find the OPF package file
     final containerFile = entries['meta-inf/container.xml'];
     if (containerFile == null) {
-      throw const FormatException('Invalid EPUB: META-INF/container.xml not found');
+      throw const FormatException(
+          'Invalid EPUB: META-INF/container.xml not found');
     }
 
     final containerXml = utf8.decode(containerFile.content as List<int>);
@@ -74,7 +77,8 @@ class EpubService {
     // 3. Locate and parse OPF package file
     final opfFile = entries[opfFullPath.toLowerCase()];
     if (opfFile == null) {
-      throw FormatException('Invalid EPUB: OPF package not found at $opfFullPath');
+      throw FormatException(
+          'Invalid EPUB: OPF package not found at $opfFullPath');
     }
 
     final opfXml = utf8.decode(opfFile.content as List<int>);
@@ -125,7 +129,8 @@ class EpubService {
           m.properties.contains('cover-image') ||
           m.id == 'cover' ||
           m.id == 'cover-image',
-      orElse: () => const _ManifestItem(id: '', href: '', mediaType: '', properties: ''),
+      orElse: () =>
+          const _ManifestItem(id: '', href: '', mediaType: '', properties: ''),
     );
 
     if (coverItem.href.isNotEmpty) {
@@ -185,26 +190,30 @@ class EpubService {
     String chapterTitle = '';
 
     // Extract title from <title>
-    final titleMatch = RegExp(r'<title[^>]*>(.*?)</title>', caseSensitive: false, dotAll: true)
-        .firstMatch(html);
+    final titleMatch =
+        RegExp(r'<title[^>]*>(.*?)</title>', caseSensitive: false, dotAll: true)
+            .firstMatch(html);
     if (titleMatch != null) {
       chapterTitle = _cleanHtmlText(titleMatch.group(1) ?? '');
     }
 
     // Extract body content if present
     String bodyContent = html;
-    final bodyMatch = RegExp(r'<body[^>]*>(.*?)</body>', caseSensitive: false, dotAll: true)
-        .firstMatch(html);
+    final bodyMatch =
+        RegExp(r'<body[^>]*>(.*?)</body>', caseSensitive: false, dotAll: true)
+            .firstMatch(html);
     if (bodyMatch != null) {
       bodyContent = bodyMatch.group(1) ?? html;
     }
 
     // Look for top heading <h1>, <h2>, or <h3>
-    final headingMatch = RegExp(r'<(h[1-3])[^>]*>(.*?)</\1>', caseSensitive: false, dotAll: true)
-        .firstMatch(bodyContent);
+    final headingMatch =
+        RegExp(r'<(h[1-3])[^>]*>(.*?)</\1>', caseSensitive: false, dotAll: true)
+            .firstMatch(bodyContent);
     if (headingMatch != null) {
       final headingText = _cleanHtmlText(headingMatch.group(2) ?? '');
-      if (chapterTitle.isEmpty || chapterTitle.toLowerCase().contains('untitled')) {
+      if (chapterTitle.isEmpty ||
+          chapterTitle.toLowerCase().contains('untitled')) {
         chapterTitle = headingText;
       }
       // Remove this top heading so it is not duplicated in paragraphs
@@ -217,7 +226,10 @@ class EpubService {
 
     // Replace paragraph and break tags with deliberate paragraph delimiters
     bodyContent = bodyContent
-        .replaceAll(RegExp(r'</?(?:p|div|blockquote|h[1-6]|section|article)[^>]*>', caseSensitive: false), '\n\n')
+        .replaceAll(
+            RegExp(r'</?(?:p|div|blockquote|h[1-6]|section|article)[^>]*>',
+                caseSensitive: false),
+            '\n\n')
         .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n');
 
     // Strip remaining HTML tags

@@ -17,7 +17,9 @@ void main() {
     await db.close();
   });
 
-  test('rebuildFtsIndex restores deleted books_fts rows so watchSearchBooksFts matches again', () async {
+  test(
+      'rebuildFtsIndex restores deleted books_fts rows so watchSearchBooksFts matches again',
+      () async {
     final now = DateTime.now().millisecondsSinceEpoch;
 
     await db.bookDao.insertBook(
@@ -26,7 +28,8 @@ void main() {
         title: 'The Left Hand of Darkness',
         authors: jsonEncode(['Ursula K. Le Guin']),
         status: 'finished',
-        description: const Value('Envoy Genly Ai visits the winter world of Gethen.'),
+        description:
+            const Value('Envoy Genly Ai visits the winter world of Gethen.'),
         spineColorHex: 0xFF1E3A8A,
         spineTextHex: 0xFFFFFFFF,
         createdAt: now,
@@ -39,7 +42,8 @@ void main() {
         id: 'fts-note-1',
         bookId: 'fts-book-1',
         noteType: 'quote',
-        content: 'Light is the left hand of darkness and darkness the right hand of light.',
+        content:
+            'Light is the left hand of darkness and darkness the right hand of light.',
         createdAt: now,
       ),
     );
@@ -56,10 +60,12 @@ void main() {
     // Rebuild index and verify both book and note matches return
     await db.bookDao.rebuildFtsIndex();
 
-    final rebuiltBookMatch = await db.bookDao.watchSearchBooksFts('Gethen').first;
+    final rebuiltBookMatch =
+        await db.bookDao.watchSearchBooksFts('Gethen').first;
     expect(rebuiltBookMatch.map((b) => b.id), ['fts-book-1']);
 
-    final rebuiltNoteMatch = await db.bookDao.watchSearchBooksFts('darkness').first;
+    final rebuiltNoteMatch =
+        await db.bookDao.watchSearchBooksFts('darkness').first;
     expect(rebuiltNoteMatch.map((b) => b.id), ['fts-book-1']);
   });
 }

@@ -12,6 +12,7 @@ import '../../../core/constants/reading_statuses.dart';
 import '../../../core/utils/image_storage_helper.dart';
 import '../../../data/local/database.dart';
 import '../../../data/services/epub_service.dart';
+import '../../widgets/text_prompt_dialog.dart';
 import 'epub_highlight_helper.dart';
 import 'epub_progress_helper.dart';
 
@@ -66,6 +67,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
     with WidgetsBindingObserver {
   static const _uuid = Uuid();
 
+  late Book _currentBook;
   EpubBook? _epubBook;
   bool _isLoading = true;
   String? _errorMessage;
@@ -83,7 +85,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
   final Map<int, ScrollController> _scrollControllers = {};
   final Map<int, GlobalKey> _chapterViewportKeys = {};
   final Map<int, Map<int, GlobalKey>> _paragraphKeys = {};
-  final List<TapGestureRecognizer> _highlightRecognizers = [];
+  final Map<String, List<TapGestureRecognizer>> _paragraphHighlightRecognizers =
+      {};
   String? _selectedText;
   BookDao? _cachedBookDao;
   SessionDao? _cachedSessionDao;
@@ -94,9 +97,10 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
   @override
   void initState() {
     super.initState();
+    _currentBook = widget.book;
     WidgetsBinding.instance.addObserver(this);
     _sessionStartTime = DateTime.now().millisecondsSinceEpoch;
-    final restored = EpubProgressHelper.restorePosition(widget.book);
+    final restored = EpubProgressHelper.restorePosition(_currentBook);
     _currentChapterIndex = restored.chapterIndex;
     _initialChapterIndex = _currentChapterIndex;
     _currentParagraphIndex = restored.paragraphIndex;
@@ -198,17 +202,20 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
   }
 
   void _disposeHighlightRecognizers() {
-    for (final rec in _highlightRecognizers) {
-      rec.dispose();
+    for (final list in _paragraphHighlightRecognizers.values) {
+      for (final rec in list) {
+        rec.dispose();
+      }
     }
-    _highlightRecognizers.clear();
+    _paragraphHighlightRecognizers.clear();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _disposeHighlightRecognizers();
-    unawaited(_persistCurrentPosition());
+    // _recordReadingSession persists position when duration < 5s, avoiding
+    // concurrent updateBook writes during dispose.
     _recordReadingSession();
     _pageController.dispose();
     for (final ctrl in _scrollControllers.values) {
@@ -255,7 +262,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
       if (!await file.exists()) {
         if (mounted) {
           setState(() {
-            _errorMessage = 'The EPUB file could not be found in local storage.';
+            _errorMessage =
+                'The EPUB file could not be found in local storage.';
             _isLoading = false;
           });
         }
@@ -291,15 +299,14 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
       });
 
       // Automatically update status to reading if it was TBR
-      if (widget.book.status == ReadingStatus.tbr.id) {
+      if (_currentBook.status == ReadingStatus.tbr.id) {
         try {
-          final bookDao = ref.read(bookDaoProvider);
-          await bookDao.updateBook(
-            widget.book.copyWith(
-              status: ReadingStatus.reading.id,
-              updatedAt: DateTime.now().millisecondsSinceEpoch,
-            ),
+          final promoted = _currentBook.copyWith(
+            status: ReadingStatus.reading.id,
+            updatedAt: DateTime.now().millisecondsSinceEpoch,
           );
+          await _bookDao.updateBook(promoted);
+          _currentBook = promoted;
         } catch (_) {}
       }
     } catch (e) {
@@ -315,7 +322,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
   void _restoreParagraphScroll(int chapterIdx, int targetParagraphIdx) {
     final chapter = _epubBook?.chapters[chapterIdx];
     if (chapter == null || chapter.paragraphs.isEmpty) return;
-    final clampedIdx = targetParagraphIdx.clamp(0, chapter.paragraphs.length - 1);
+    final clampedIdx =
+        targetParagraphIdx.clamp(0, chapter.paragraphs.length - 1);
     final ctrl = _controllerForChapter(chapterIdx);
     if (!ctrl.hasClients) return;
 
@@ -334,7 +342,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
       if (!mounted) return;
       final retryCtx = _paragraphKeys[chapterIdx]?[clampedIdx]?.currentContext;
       if (retryCtx != null) {
-        Scrollable.ensureVisible(retryCtx, alignment: 0.0, duration: Duration.zero);
+        Scrollable.ensureVisible(retryCtx,
+            alignment: 0.0, duration: Duration.zero);
       }
     });
   }
@@ -347,9 +356,10 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
     final clean = quoteText.trim();
     if (clean.isEmpty) return;
     final chapterNumber = chapterIdx + 1;
-    final paragraphs = _epubBook != null && chapterIdx < _epubBook!.chapters.length
-        ? _epubBook!.chapters[chapterIdx].paragraphs
-        : const <String>[];
+    final paragraphs =
+        _epubBook != null && chapterIdx < _epubBook!.chapters.length
+            ? _epubBook!.chapters[chapterIdx].paragraphs
+            : const <String>[];
     final paragraphIdx = EpubHighlightHelper.resolveParagraphIndex(
       paragraphs: paragraphs,
       selectedText: clean,
@@ -380,146 +390,33 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
   }
 
   Future<void> _showHighlightEditorSheet(BookNote note) async {
-    final annotationCtrl = TextEditingController(text: note.annotation ?? '');
-    var selectedColor = note.highlightColor ?? EpubHighlightHelper.colorAmber;
-
-    final action = await showModalBottomSheet<String>(
+    final isDark = _themeMode == EpubThemeMode.night;
+    final result = await showModalBottomSheet<_HighlightEditResult>(
       context: context,
       isScrollControlled: true,
       backgroundColor: _themeMode.backgroundColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final isDark = _themeMode == EpubThemeMode.night;
-          return SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                18,
-                20,
-                MediaQuery.of(ctx).viewInsets.bottom + 20,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Highlight & Note (Ch ${note.pageNumber ?? 1})',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: _themeMode.textColor,
-                          ),
-                        ),
-                        IconButton(
-                          icon: Icon(Icons.close, color: _themeMode.textColor),
-                          onPressed: () => Navigator.of(ctx).pop(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: EpubHighlightHelper.backgroundColorFor(
-                          selectedColor,
-                          isDark: isDark,
-                        ),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '"${note.content}"',
-                        style: TextStyle(
-                          fontStyle: FontStyle.italic,
-                          fontSize: 14,
-                          color: _themeMode.textColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        ChoiceChip(
-                          label: const Text('Amber'),
-                          selected:
-                              selectedColor == EpubHighlightHelper.colorAmber,
-                          onSelected: (_) => setSheetState(
-                            () =>
-                                selectedColor = EpubHighlightHelper.colorAmber,
-                          ),
-                        ),
-                        ChoiceChip(
-                          label: const Text('Mint'),
-                          selected:
-                              selectedColor == EpubHighlightHelper.colorMint,
-                          onSelected: (_) => setSheetState(
-                            () => selectedColor = EpubHighlightHelper.colorMint,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: annotationCtrl,
-                      maxLines: 3,
-                      style: TextStyle(color: _themeMode.textColor),
-                      decoration: InputDecoration(
-                        labelText: 'Personal Note (optional)',
-                        labelStyle: TextStyle(
-                          color: _themeMode.textColor.withOpacity(0.7),
-                        ),
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextButton.icon(
-                          icon: const Icon(Icons.delete_outline,
-                              color: Colors.redAccent),
-                          label: const Text(
-                            'Remove',
-                            style: TextStyle(color: Colors.redAccent),
-                          ),
-                          onPressed: () => Navigator.of(ctx).pop('delete'),
-                        ),
-                        ElevatedButton(
-                          onPressed: () => Navigator.of(ctx).pop('save'),
-                          child: const Text('Save Note'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+      builder: (_) => _EpubHighlightEditorSheet(
+        note: note,
+        textColor: _themeMode.textColor,
+        isDark: isDark,
       ),
     );
+    if (result == null) return;
 
-    if (action == 'delete') {
+    if (result.delete) {
       await _sessionDao.deleteNote(note.id);
       await _loadQuotes();
-    } else if (action == 'save') {
-      final cleaned = annotationCtrl.text.trim();
+    } else {
       await _sessionDao.updateBookNoteHighlight(
         id: note.id,
-        highlightColor: selectedColor,
-        annotation: cleaned.isEmpty ? null : cleaned,
+        highlightColor: result.color,
+        annotation: result.annotation.isEmpty ? null : result.annotation,
       );
       await _loadQuotes();
     }
-    annotationCtrl.dispose();
   }
 
   Future<void> _recordReadingSession() async {
@@ -549,22 +446,23 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
         final now = DateTime.now().millisecondsSinceEpoch;
 
         await _bookDao.updateBook(
-          widget.book.copyWith(
+          _currentBook.copyWith(
             lastReadPage: endCh1,
             lastReadParagraphIndex: drift.Value(_currentParagraphIndex),
             lastReadAt: drift.Value(now),
-            status: isFinished ? ReadingStatus.finished.id : widget.book.status,
+            status:
+                isFinished ? ReadingStatus.finished.id : _currentBook.status,
             finishedAt: isFinished
-                ? drift.Value(widget.book.finishedAt ?? now)
-                : drift.Value(widget.book.finishedAt),
+                ? drift.Value(_currentBook.finishedAt ?? now)
+                : drift.Value(_currentBook.finishedAt),
             updatedAt: now,
           ),
         );
 
-        if (isFinished && widget.book.status != ReadingStatus.finished.id) {
+        if (isFinished && _currentBook.status != ReadingStatus.finished.id) {
           final existingCycles =
-              await _sessionDao.getReadCyclesForBook(widget.book.id);
-          if (existingCycles.isNotEmpty || widget.book.finishedAt != null) {
+              await _sessionDao.getReadCyclesForBook(_currentBook.id);
+          if (existingCycles.isNotEmpty || _currentBook.finishedAt != null) {
             final nextCycle = existingCycles.isEmpty
                 ? 2
                 : existingCycles
@@ -574,7 +472,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
             await _sessionDao.insertReadCycle(
               ReadCyclesCompanion.insert(
                 id: _uuid.v4(),
-                bookId: widget.book.id,
+                bookId: _currentBook.id,
                 cycleNumber: drift.Value(nextCycle),
                 startedAt: drift.Value(_sessionStartTime),
                 finishedAt: drift.Value(now),
@@ -584,6 +482,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
           }
         }
       } catch (_) {}
+    } else {
+      await _persistCurrentPosition();
     }
   }
 
@@ -636,7 +536,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -662,8 +563,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
               Expanded(
                 child: ListView.separated(
                   itemCount: _epubBook!.chapters.length,
-                  separatorBuilder: (_, __) =>
-                      Divider(height: 1, color: _themeMode.textColor.withOpacity(0.1)),
+                  separatorBuilder: (_, __) => Divider(
+                      height: 1, color: _themeMode.textColor.withOpacity(0.1)),
                   itemBuilder: (ctx, index) {
                     final chapter = _epubBook!.chapters[index];
                     final isCurrent = index == _currentChapterIndex;
@@ -679,7 +580,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                           '${index + 1}',
                           style: TextStyle(
                             fontSize: 10,
-                            color: isCurrent ? Colors.white : _themeMode.textColor,
+                            color:
+                                isCurrent ? Colors.white : _themeMode.textColor,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -688,7 +590,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                         chapter.title,
                         style: TextStyle(
                           fontSize: 14,
-                          fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                          fontWeight:
+                              isCurrent ? FontWeight.bold : FontWeight.normal,
                           color: isCurrent
                               ? Theme.of(context).primaryColor
                               : _themeMode.textColor,
@@ -726,9 +629,10 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
     final humanChapter = _currentChapterIndex + 1;
     final sessionDao = ref.read(sessionDaoProvider);
     final messenger = ScaffoldMessenger.of(context);
-    final chapterTitle = (_epubBook != null && _currentChapterIndex < _epubBook!.chapters.length)
-        ? _epubBook!.chapters[_currentChapterIndex].title
-        : 'Chapter $humanChapter';
+    final chapterTitle =
+        (_epubBook != null && _currentChapterIndex < _epubBook!.chapters.length)
+            ? _epubBook!.chapters[_currentChapterIndex].title
+            : 'Chapter $humanChapter';
 
     if (_isCurrentChapterBookmarked) {
       await sessionDao.deleteBookmarkForPage(widget.book.id, humanChapter);
@@ -742,30 +646,13 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
         );
       }
     } else {
-      final noteCtrl = TextEditingController(text: chapterTitle);
-      final title = await showDialog<String>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text('Bookmark Chapter $humanChapter 🔖'),
-          content: TextField(
-            controller: noteCtrl,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Bookmark Label (optional)',
-              hintText: 'e.g. Chapter title or thought...',
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(null),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(ctx).pop(noteCtrl.text.trim()),
-              child: const Text('Save Bookmark'),
-            ),
-          ],
-        ),
+      final title = await TextPromptDialog.show(
+        context,
+        title: 'Bookmark Chapter $humanChapter 🔖',
+        initialValue: chapterTitle,
+        labelText: 'Bookmark Label (optional)',
+        hintText: 'e.g. Chapter title or thought...',
+        confirmLabel: 'Save Bookmark',
       );
 
       if (title != null && mounted) {
@@ -807,7 +694,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
@@ -839,7 +727,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                     child: Column(
                       children: [
                         Icon(Icons.bookmark_border,
-                            size: 48, color: _themeMode.textColor.withOpacity(0.4)),
+                            size: 48,
+                            color: _themeMode.textColor.withOpacity(0.4)),
                         const SizedBox(height: 12),
                         Text(
                           'No bookmarks yet.',
@@ -853,7 +742,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                         Text(
                           'Tap the bookmark icon in the top bar to bookmark this chapter.',
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: _themeMode.textColor.withOpacity(0.6)),
+                          style: TextStyle(
+                              color: _themeMode.textColor.withOpacity(0.6)),
                         ),
                       ],
                     ),
@@ -888,9 +778,13 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                             ),
                           ),
                           title: Text(
-                            bm.content.isNotEmpty ? bm.content : 'Chapter $chNum',
+                            bm.content.isNotEmpty
+                                ? bm.content
+                                : 'Chapter $chNum',
                             style: TextStyle(
-                              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+                              fontWeight: isCurrent
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
                               color: isCurrent
                                   ? Theme.of(context).primaryColor
                                   : _themeMode.textColor,
@@ -898,22 +792,26 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                           ),
                           subtitle: Text(
                             'Chapter $chNum',
-                            style: TextStyle(color: _themeMode.textColor.withOpacity(0.6)),
+                            style: TextStyle(
+                                color: _themeMode.textColor.withOpacity(0.6)),
                           ),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.redAccent),
                                 tooltip: 'Delete bookmark',
                                 onPressed: () async {
-                                  final sessionDao = ref.read(sessionDaoProvider);
+                                  final sessionDao =
+                                      ref.read(sessionDaoProvider);
                                   await sessionDao.deleteNote(bm.id);
                                   await _loadBookmarks();
                                   setSheetState(() {});
                                 },
                               ),
-                              Icon(Icons.chevron_right, color: _themeMode.textColor.withOpacity(0.4)),
+                              Icon(Icons.chevron_right,
+                                  color: _themeMode.textColor.withOpacity(0.4)),
                             ],
                           ),
                           onTap: () {
@@ -947,7 +845,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
           builder: (ctx, setSheetState) {
             return SafeArea(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1079,7 +978,9 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
       );
     }
 
-    if (_errorMessage != null || _epubBook == null || _epubBook!.chapters.isEmpty) {
+    if (_errorMessage != null ||
+        _epubBook == null ||
+        _epubBook!.chapters.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(widget.book.title)),
         body: Center(
@@ -1115,8 +1016,9 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
 
     final totalChapters = _epubBook!.chapters.length;
     final currentChapter = _epubBook!.chapters[_currentChapterIndex];
-    final progressPercent =
-        totalChapters > 0 ? ((_currentChapterIndex + 1) / totalChapters * 100).toInt() : 0;
+    final progressPercent = totalChapters > 0
+        ? ((_currentChapterIndex + 1) / totalChapters * 100).toInt()
+        : 0;
 
     return Scaffold(
       backgroundColor: _themeMode.backgroundColor,
@@ -1147,7 +1049,9 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
         actions: [
           IconButton(
             icon: Icon(
-              _isCurrentChapterBookmarked ? Icons.bookmark : Icons.bookmark_border,
+              _isCurrentChapterBookmarked
+                  ? Icons.bookmark
+                  : Icons.bookmark_border,
               color: _isCurrentChapterBookmarked ? Colors.amber : null,
             ),
             tooltip: _isCurrentChapterBookmarked
@@ -1253,7 +1157,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
               child: ListView.builder(
                 key: viewportKey,
                 controller: scrollController,
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
                 itemCount: paragraphs.length + 2,
                 itemBuilder: (context, index) {
                   if (index == 0) {
@@ -1268,7 +1173,8 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                             fontSize: _fontSize + 5,
                             fontWeight: FontWeight.bold,
                             fontFamily: _getTextStyle().fontFamily,
-                            fontFamilyFallback: _getTextStyle().fontFamilyFallback,
+                            fontFamilyFallback:
+                                _getTextStyle().fontFamilyFallback,
                             color: _themeMode.textColor,
                           ),
                         ),
@@ -1307,6 +1213,20 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                     paragraphIndex: paragraphIdx,
                   );
 
+                  final recKey = '${chapterIdx}_$paragraphIdx';
+                  final priorRecognizers =
+                      _paragraphHighlightRecognizers.remove(recKey);
+                  if (priorRecognizers != null) {
+                    for (final rec in priorRecognizers) {
+                      rec.dispose();
+                    }
+                  }
+                  final paragraphRecognizers = <TapGestureRecognizer>[];
+                  if (segments.isNotEmpty) {
+                    _paragraphHighlightRecognizers[recKey] =
+                        paragraphRecognizers;
+                  }
+
                   return Padding(
                     key: _paragraphKey(chapterIdx, paragraphIdx),
                     padding: EdgeInsets.only(bottom: _fontSize * 0.75),
@@ -1323,7 +1243,7 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                               segments: segments,
                               isDark: _themeMode == EpubThemeMode.night,
                               onTapHighlight: _showHighlightEditorSheet,
-                              createdRecognizers: _highlightRecognizers,
+                              createdRecognizers: paragraphRecognizers,
                             ),
                             textAlign: TextAlign.justify,
                           ),
@@ -1377,6 +1297,173 @@ class _EpubReaderScreenState extends ConsumerState<EpubReaderScreen>
                         );
                       }
                     : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HighlightEditResult {
+  final bool delete;
+  final String color;
+  final String annotation;
+
+  const _HighlightEditResult({
+    this.delete = false,
+    this.color = EpubHighlightHelper.colorAmber,
+    this.annotation = '',
+  });
+}
+
+class _EpubHighlightEditorSheet extends StatefulWidget {
+  final BookNote note;
+  final Color textColor;
+  final bool isDark;
+
+  const _EpubHighlightEditorSheet({
+    required this.note,
+    required this.textColor,
+    required this.isDark,
+  });
+
+  @override
+  State<_EpubHighlightEditorSheet> createState() =>
+      _EpubHighlightEditorSheetState();
+}
+
+class _EpubHighlightEditorSheetState extends State<_EpubHighlightEditorSheet> {
+  late final TextEditingController _annotationCtrl;
+  late String _selectedColor;
+
+  @override
+  void initState() {
+    super.initState();
+    _annotationCtrl = TextEditingController(text: widget.note.annotation ?? '');
+    _selectedColor =
+        widget.note.highlightColor ?? EpubHighlightHelper.colorAmber;
+  }
+
+  @override
+  void dispose() {
+    _annotationCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          18,
+          20,
+          MediaQuery.of(context).viewInsets.bottom + 20,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Highlight & Note (Ch ${widget.note.pageNumber ?? 1})',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: widget.textColor,
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.close, color: widget.textColor),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: EpubHighlightHelper.backgroundColorFor(
+                    _selectedColor,
+                    isDark: widget.isDark,
+                  ),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '"${widget.note.content}"',
+                  style: TextStyle(
+                    fontStyle: FontStyle.italic,
+                    fontSize: 14,
+                    color: widget.textColor,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Amber'),
+                    selected: _selectedColor == EpubHighlightHelper.colorAmber,
+                    onSelected: (_) => setState(
+                      () => _selectedColor = EpubHighlightHelper.colorAmber,
+                    ),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Mint'),
+                    selected: _selectedColor == EpubHighlightHelper.colorMint,
+                    onSelected: (_) => setState(
+                      () => _selectedColor = EpubHighlightHelper.colorMint,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _annotationCtrl,
+                maxLines: 3,
+                style: TextStyle(color: widget.textColor),
+                decoration: InputDecoration(
+                  labelText: 'Personal Note (optional)',
+                  labelStyle: TextStyle(
+                    color: widget.textColor.withOpacity(0.7),
+                  ),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton.icon(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: Colors.redAccent,
+                    ),
+                    label: const Text(
+                      'Remove',
+                      style: TextStyle(color: Colors.redAccent),
+                    ),
+                    onPressed: () => Navigator.of(context).pop(
+                      const _HighlightEditResult(delete: true),
+                    ),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.of(context).pop(
+                      _HighlightEditResult(
+                        color: _selectedColor,
+                        annotation: _annotationCtrl.text.trim(),
+                      ),
+                    ),
+                    child: const Text('Save Note'),
+                  ),
+                ],
               ),
             ],
           ),

@@ -95,9 +95,7 @@ List<int> _crossfadeAndQuantize(List<double> samples, int sr) {
     final alpha = i / fadeLen;
     blended[i] = samples[i] * alpha + samples[n - fadeLen + i] * (1.0 - alpha);
   }
-  return blended
-      .map((s) => (s.clamp(-1.0, 1.0) * 32767.0).round())
-      .toList();
+  return blended.map((s) => (s.clamp(-1.0, 1.0) * 32767.0).round()).toList();
 }
 
 Future<void> _writeWav(File file, int sampleRate, List<int> pcm16) async {

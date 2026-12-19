@@ -44,14 +44,18 @@ void main() {
         .thenAnswer((_) async {});
   });
 
-  test('schedules exact lentAt + remindAfterDays notification when status becomes lent and cancels on return or deletion', () async {
+  test(
+      'schedules exact lentAt + remindAfterDays notification when status becomes lent and cancels on return or deletion',
+      () async {
     final lentAt = DateTime.utc(2027, 1, 10, 9, 0).millisecondsSinceEpoch;
     const remindDays = 14;
     final expectedDate = tz.TZDateTime.from(
-      DateTime.fromMillisecondsSinceEpoch(lentAt).add(const Duration(days: remindDays)),
+      DateTime.fromMillisecondsSinceEpoch(lentAt)
+          .add(const Duration(days: remindDays)),
       tz.UTC,
     );
-    final expectedId = LendingReminderService.notificationIdForBook('book-lend-1');
+    final expectedId =
+        LendingReminderService.notificationIdForBook('book-lend-1');
 
     final lentBook = Book(
       id: 'book-lend-1',

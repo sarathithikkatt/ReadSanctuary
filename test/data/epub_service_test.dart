@@ -62,7 +62,14 @@ void main() {
       ));
 
       if (includeCover) {
-        final dummyCoverBytes = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]; // minimal JPEG header
+        final dummyCoverBytes = [
+          0xFF,
+          0xD8,
+          0xFF,
+          0xE0,
+          0x00,
+          0x10
+        ]; // minimal JPEG header
         archive.addFile(ArchiveFile(
           'OEBPS/images/cover.jpg',
           dummyCoverBytes.length,
@@ -106,7 +113,8 @@ void main() {
       return ZipEncoder().encode(archive);
     }
 
-    test('Parses valid EPUB metadata, chapters, paragraphs, and cover', () async {
+    test('Parses valid EPUB metadata, chapters, paragraphs, and cover',
+        () async {
       final epubBytes = createTestEpubBytes();
       final book = await epubService.parseEpubBytes(epubBytes);
 
@@ -142,7 +150,8 @@ void main() {
       expect(book.totalChapters, 2);
     });
 
-    test('Throws FormatException on corrupted or missing container.xml', () async {
+    test('Throws FormatException on corrupted or missing container.xml',
+        () async {
       final archive = Archive();
       archive.addFile(ArchiveFile(
         'random.txt',

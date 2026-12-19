@@ -17,7 +17,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('ProFeatureGate Soundscapes, Shelf Lighting, and Wrap-Up Themes Tests', () {
+  group('ProFeatureGate Soundscapes, Shelf Lighting, and Wrap-Up Themes Tests',
+      () {
     test('blocks Pro perks for free users while allowing free defaults', () {
       const isPro = false;
 
@@ -32,28 +33,26 @@ void main() {
       // Shelf Lighting: none is free, overlays Pro
       expect(
           ProFeatureGate.requiresProForShelfLighting('none', isPro), isFalse);
-      expect(
-          ProFeatureGate.requiresProForShelfLighting('warm_sconce', isPro),
+      expect(ProFeatureGate.requiresProForShelfLighting('warm_sconce', isPro),
           isTrue);
-      expect(
-          ProFeatureGate.requiresProForShelfLighting('fairy_lights', isPro),
+      expect(ProFeatureGate.requiresProForShelfLighting('fairy_lights', isPro),
           isTrue);
       expect(ProFeatureGate.requiresProForShelfLighting('moonlight', isPro),
           isTrue);
 
       // Wrap-Up Themes: classic_cream is free, midnight_academia & gilded_library Pro
-      expect(
-          ProFeatureGate.requiresProForWrapUpTheme('classic_cream', isPro),
+      expect(ProFeatureGate.requiresProForWrapUpTheme('classic_cream', isPro),
           isFalse);
       expect(
           ProFeatureGate.requiresProForWrapUpTheme('midnight_academia', isPro),
           isTrue);
-      expect(
-          ProFeatureGate.requiresProForWrapUpTheme('gilded_library', isPro),
+      expect(ProFeatureGate.requiresProForWrapUpTheme('gilded_library', isPro),
           isTrue);
     });
 
-    test('unlocks all Pro perks when ProUserNotifier holds a verified RevenueCat entitlement', () {
+    test(
+        'unlocks all Pro perks when ProUserNotifier holds a verified RevenueCat entitlement',
+        () {
       final notifier = ProUserNotifier();
       expect(notifier.state, isFalse);
 
@@ -86,7 +85,9 @@ void main() {
       );
     });
 
-    test('unlocks all Pro perks when ProUserNotifier redeems a verified Ed25519 voucher', () async {
+    test(
+        'unlocks all Pro perks when ProUserNotifier redeems a verified Ed25519 voucher',
+        () async {
       final algo = Ed25519();
       final keyPair = await algo.newKeyPair();
       final pubKey = await keyPair.extractPublicKey();

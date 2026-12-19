@@ -57,11 +57,19 @@
 
 | In-App EPUB Reader | Active Focus Timer | Stats & Shareable Wrap-Up |
 | :---: | :---: | :---: |
-| ![EPUB Reader Screen](screenshots/12_reader/01_epub_reader_screen.png) | ![Focus Reading Timer](screenshots/08_reading_timer/01_reading_timer_active.png) | ![Monthly Wrap-Up Card](screenshots/09_stats_screen/02_monthly_wrap_up_card.png) |
+| ![EPUB Reader Screen](screenshots/12_reader/01_epub_reader_screen.png) | ![Focus Reading Timer](screenshots/08_reading_timer/01_reading_timer_active.png) | ![Monthly Wrap-Up Card](screenshots/09_stats_screen/03_monthly_wrap_up_card.png) |
 
 | Search & Free Classics | Settings & Free Backups | Ed25519 Voucher Redemption |
 | :---: | :---: | :---: |
 | ![Book Search Results](screenshots/05_search_and_free_books/02_search_results.png) | ![Settings and Backup](screenshots/10_settings_and_backup/01_settings_backup_overview.png) | ![Redeem Signed Voucher](screenshots/10_settings_and_backup/03_gift_redeem_dialog.png) |
+
+| TBR Pick-Next Roulette | Audiobook & Sleep Timer | Lending Dashboard |
+| :---: | :---: | :---: |
+| ![TBR Pick-Next Roulette](screenshots/01_bookshelf_3d/10_tbr_roulette_sheet.png) | ![Audiobook Player and Sleep Timer](screenshots/08_reading_timer/03_audiobook_player_and_sleep_timer.png) | ![Lending Dashboard](screenshots/07_manage_shelves/03_lending_dashboard.png) |
+
+| EPUB Highlight & Note Editor | OPDS / Calibre Catalog | .rsbk Backup Conflict Review |
+| :---: | :---: | :---: |
+| ![EPUB Highlight Editor](screenshots/12_reader/02_epub_highlight_editor_sheet.png) | ![OPDS Catalog Browser](screenshots/05_search_and_free_books/03_opds_browser_screen.png) | ![RSBK Conflict Review Sheet](screenshots/10_settings_and_backup/04_rsbk_conflict_review_sheet.png) |
 
 ---
 
@@ -73,7 +81,7 @@
 * **Built-In EPUB/PDF Readers & OPDS / Calibre Sync:** Enjoy Light, Sepia, and OLED Night reading themes, bundled `Literata` Serif and `AtkinsonHyperlegible` Accessible typography, paragraph-level resume across sessions, persistent inline amber/mint EPUB **Save Quote** highlights with tap-to-edit annotations, and direct downloads from local Calibre or public OPDS catalogs.
 * **Focus Timer, Sleep Timer, Lending Dashboard & Custom Challenges:** Stay in the zone with an OS-kill-resilient reading timer and ambient soundscape mixer with sleep-timer fade-out (`15m`/`30m`/`45m`/`60m`/`End of Track`), track lent books & overdue returns in **Lending Dashboard** with one-tap **Mark Returned** + local return notifications, build **Custom Reading Challenges** by books/pages/minutes, track daily streaks with retroactive backfill, rebuild FTS5 search indexes in one tap, and share `4:5` / `9:16` (`3.0x`) reading wrap-up cards.
 * **Duplicate Protection & Instant Search:** Warn before creating duplicate ISBN-13 / ISBN-10 or normalized `(title, author)` entries during barcode scans, online/OPDS searches, manual entry, or Goodreads/StoryGraph CSV imports, and search titles, authors, blurbs, and quotes instantaneously via SQLite FTS5.
-* **Accessible & Open-Backup First:** Supports WCAG contrast guidelines, screen-reader `Semantics` across 2.5D/3D shelves and props, `2.0x` Dynamic Type scaling, and 100% free versioned `.rsbk` v4 snapshots (with interactive conflict diff review), full `.zip` media archives, and RFC-4180 CSV exports.
+* **Accessible, Private & Open-Backup First:** Supports WCAG contrast guidelines, screen-reader `Semantics` across 2.5D/3D shelves and props, `2.0x` Dynamic Type scaling, local privacy-preserving **Diagnostic Error Logs** (`DiagnosticLogsScreen` with automatic token/key redaction), and 100% free versioned `.rsbk` v4 snapshots (with ISBN-13 child ID remapping and interactive conflict diff review), full `.zip` media archives, and RFC-4180 CSV exports.
 
 ---
 
@@ -113,9 +121,11 @@ Essential reading, cataloging, and backup tools are free forever—optional aest
 # 1. Install dependencies
 flutter pub get
 
-# 2. Run static analysis and tests
-flutter analyze lib/
-flutter test
+# 2. Verify formatting, Markdown links, static analysis, and offline tests
+dart format --output=none --set-exit-if-changed lib test tool
+dart run tool/check_markdown_links.dart
+flutter analyze --fatal-infos --fatal-warnings lib/
+flutter test --exclude-tags integration
 
 # 3. Launch the app
 flutter run

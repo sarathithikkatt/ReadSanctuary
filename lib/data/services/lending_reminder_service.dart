@@ -106,7 +106,9 @@ class LendingReminderService {
     final notificationId = notificationIdForBook(book.id);
     final reminderDate = computeReminderDate(book);
 
-    if (book.status != 'lent' || book.deletedAt != null || reminderDate == null) {
+    if (book.status != 'lent' ||
+        book.deletedAt != null ||
+        reminderDate == null) {
       await cancelReminder(book.id);
       return;
     }

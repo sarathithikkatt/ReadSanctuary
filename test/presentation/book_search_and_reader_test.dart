@@ -129,8 +129,8 @@ void main() {
       expect(find.text('Read Book (PDF)'), findsNothing);
     });
 
-    testWidgets(
-        'Displays Read PDF button when book has attached PDF', (tester) async {
+    testWidgets('Displays Read PDF button when book has attached PDF',
+        (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -144,15 +144,14 @@ void main() {
         ),
       );
 
-      expect(
-          find.text('Read PDF (Resume Page 25)'), findsOneWidget);
+      expect(find.text('Read PDF (Resume Page 25)'), findsOneWidget);
       expect(find.text('Read Timer'), findsOneWidget);
       expect(find.text('Quote OCR'), findsOneWidget);
       expect(find.text('Upload PDF'), findsNothing);
     });
 
-    testWidgets(
-        'Displays Read EPUB button when book has attached EPUB', (tester) async {
+    testWidgets('Displays Read EPUB button when book has attached EPUB',
+        (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -224,8 +223,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Pride and Prejudice'), findsOneWidget);
-      expect(
-          find.text('The PDF file could not be found on local storage.'),
+      expect(find.text('The PDF file could not be found on local storage.'),
           findsOneWidget);
       expect(find.text('Attach / Replace PDF'), findsOneWidget);
     });
@@ -257,7 +255,8 @@ void main() {
       });
       await tester.pump();
 
-      expect(find.text('No PDF file is attached to this book.'), findsOneWidget);
+      expect(
+          find.text('No PDF file is attached to this book.'), findsOneWidget);
       expect(find.text('Attach / Replace PDF'), findsOneWidget);
     });
   });
@@ -280,8 +279,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 200));
 
-      expect(
-          find.text('No EPUB eBook file is attached to this book.'),
+      expect(find.text('No EPUB eBook file is attached to this book.'),
           findsOneWidget);
     });
 
@@ -308,8 +306,7 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
 
-    testWidgets(
-        'Loads, renders chapters, and displays reader UI controls',
+    testWidgets('Loads, renders chapters, and displays reader UI controls',
         (tester) async {
       final pdfsDir = Directory('${tempDir.path}/pdfs');
       pdfsDir.createSync(recursive: true);
@@ -363,7 +360,9 @@ void main() {
   });
 
   group('Bookmarks and Reading Continuity Tests', () {
-    test('Bookmarks can be added, queried by page, and deleted in SQLite via SessionDao', () async {
+    test(
+        'Bookmarks can be added, queried by page, and deleted in SQLite via SessionDao',
+        () async {
       await db.bookDao.insertBook(
         BooksCompanion.insert(
           id: 'roots-test-id',
@@ -404,7 +403,8 @@ void main() {
       );
 
       // Query bookmarks
-      final bookmarks = await db.sessionDao.getBookmarksForBook('roots-test-id');
+      final bookmarks =
+          await db.sessionDao.getBookmarksForBook('roots-test-id');
       expect(bookmarks.length, equals(2));
       expect(bookmarks[0].pageNumber, equals(42));
       expect(bookmarks[0].content, equals('Kunta Kinte arrives in Annapolis'));
@@ -412,12 +412,15 @@ void main() {
 
       // Delete bookmark on page 42
       await db.sessionDao.deleteBookmarkForPage('roots-test-id', 42);
-      final remaining = await db.sessionDao.getBookmarksForBook('roots-test-id');
+      final remaining =
+          await db.sessionDao.getBookmarksForBook('roots-test-id');
       expect(remaining.length, equals(1));
       expect(remaining.first.pageNumber, equals(150));
     });
 
-    testWidgets('PdfReaderScreen restores lastReadPage on reopening and displays bookmarks controls', (tester) async {
+    testWidgets(
+        'PdfReaderScreen restores lastReadPage on reopening and displays bookmarks controls',
+        (tester) async {
       await db.bookDao.insertBook(
         BooksCompanion.insert(
           id: 'reopen-pdf-book',
@@ -426,7 +429,8 @@ void main() {
           pageCount: const drift.Value(688),
           format: const drift.Value('ebook'),
           status: 'reading',
-          lastReadPage: const drift.Value(45), // User previously read to page 45
+          lastReadPage:
+              const drift.Value(45), // User previously read to page 45
           pdfPath: const drift.Value('pdfs/roots.pdf'),
           spineColorHex: 0xFF5D4037,
           spineTextHex: 0xFFFFFFFF,
@@ -473,7 +477,9 @@ void main() {
       expect(find.byTooltip('Switch to Horizontal Flip'), findsOneWidget);
     });
 
-    testWidgets('EpubReaderScreen restores lastReadPage on reopening and displays bookmark controls', (tester) async {
+    testWidgets(
+        'EpubReaderScreen restores lastReadPage on reopening and displays bookmark controls',
+        (tester) async {
       final pdfsDir = Directory('${tempDir.path}/pdfs');
       pdfsDir.createSync(recursive: true);
       final epubFile = File('${pdfsDir.path}/roots.epub');
@@ -522,7 +528,9 @@ void main() {
       expect(find.byIcon(Icons.list), findsOneWidget);
     });
 
-    test('Format extractor returns null when no valid open formats are present for restricted titles like "Roots"', () {
+    test(
+        'Format extractor returns null when no valid open formats are present for restricted titles like "Roots"',
+        () {
       expect(FreeBookService.extractGutenbergFormatUrl({}), isNull);
     });
   });

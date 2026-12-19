@@ -33,13 +33,15 @@ Future<void> main(List<String> args) async {
     case 'sign':
       final opts = _parseFlags(args.skip(1).toList());
       final privB64 = opts['private-key'];
-      final id = opts['id'] ?? 'voucher-${DateTime.now().millisecondsSinceEpoch}';
+      final id =
+          opts['id'] ?? 'voucher-${DateTime.now().millisecondsSinceEpoch}';
       final tier = opts['tier'] ?? 'pro';
       final note = opts['note'];
       final daysStr = opts['days'];
 
       if (privB64 == null || privB64.isEmpty) {
-        stderr.writeln('Error: --private-key <base64_32byte_seed> is required.');
+        stderr
+            .writeln('Error: --private-key <base64_32byte_seed> is required.');
         exitCode = 64;
         return;
       }
@@ -59,9 +61,11 @@ Future<void> main(List<String> args) async {
           exitCode = 64;
           return;
         }
-        expSeconds =
-            DateTime.now().toUtc().add(Duration(days: days)).millisecondsSinceEpoch ~/
-                1000;
+        expSeconds = DateTime.now()
+                .toUtc()
+                .add(Duration(days: days))
+                .millisecondsSinceEpoch ~/
+            1000;
       }
 
       final keyPair = await algo.newKeyPairFromSeed(seed);
@@ -71,7 +75,8 @@ Future<void> main(List<String> args) async {
         if (expSeconds != null) 'exp': expSeconds,
         if (note != null && note.isNotEmpty) 'note': note,
       };
-      final payloadB64 = _encodeBase64UrlNoPad(utf8.encode(jsonEncode(payloadMap)));
+      final payloadB64 =
+          _encodeBase64UrlNoPad(utf8.encode(jsonEncode(payloadMap)));
       final signingInput = 'RS1.$payloadB64';
       final sig = await algo.sign(utf8.encode(signingInput), keyPair: keyPair);
       final sigB64 = _encodeBase64UrlNoPad(sig.bytes);
@@ -81,7 +86,8 @@ Future<void> main(List<String> args) async {
     case 'verify':
       final opts = _parseFlags(args.skip(1).toList());
       final pubB64 = opts['public-key'];
-      final positional = args.skip(1).where((a) => !a.startsWith('--')).toList();
+      final positional =
+          args.skip(1).where((a) => !a.startsWith('--')).toList();
       final token = positional.isNotEmpty ? positional.last : opts['token'];
       if (pubB64 == null || token == null) {
         stderr.writeln('Error: --public-key <b64> and <token> are required.');

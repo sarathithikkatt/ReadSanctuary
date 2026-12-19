@@ -14,6 +14,7 @@ import '../../../data/services/ambient_soundscape_service.dart';
 import '../../../data/services/audiobook_player_service.dart';
 import '../../../data/services/revenuecat_service.dart';
 import '../../../domain/models/audiobook_progress.dart';
+import '../../widgets/text_prompt_dialog.dart';
 import '../settings_backup/dialogs/pro_paywall_sheet.dart';
 
 /// Reading focus timer screen with background-kill resilient SharedPreferences state persistence,
@@ -227,62 +228,47 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
 
     final startListenedMins = widget.book.listenedDurationMinutes ?? 0;
     final addedMins = (_elapsedSeconds / 60).round();
-    final suggestedListened = Formatters.formatHhMm(startListenedMins + addedMins);
+    final suggestedListened =
+        Formatters.formatHhMm(startListenedMins + addedMins);
 
-    final endController = TextEditingController(
-      text: _isAudiobook ? suggestedListened : '${_startPage + 10}',
-    );
-    final completed = await showDialog<bool>(
-      context: context,
+    final endText = await TextPromptDialog.show(
+      context,
+      title: _isAudiobook ? 'Log Listening Session' : 'Log Reading Session',
+      initialValue: _isAudiobook ? suggestedListened : '${_startPage + 10}',
+      labelText: _isAudiobook
+          ? 'Listened Position (hh:mm, started at ${Formatters.formatHhMm(startListenedMins)})'
+          : 'Ending Page (Started at $_startPage)',
+      suffixText: _isAudiobook
+          ? '/ ${Formatters.formatHhMm(widget.book.totalDurationMinutes ?? 0)}'
+          : '/ ${widget.book.pageCount}',
+      cancelLabel: 'Resume Timer',
+      confirmLabel: 'Save Session',
+      keyboardType:
+          _isAudiobook ? TextInputType.datetime : TextInputType.number,
+      autofocus: false,
       barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: Text(_isAudiobook ? 'Log Listening Session' : 'Log Reading Session'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Book: ${widget.book.title}',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text('Time: ${_formatDuration(_elapsedSeconds)}'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: endController,
-              keyboardType:
-                  _isAudiobook ? TextInputType.datetime : TextInputType.number,
-              decoration: InputDecoration(
-                labelText: _isAudiobook
-                    ? 'Listened Position (hh:mm, started at ${Formatters.formatHhMm(startListenedMins)})'
-                    : 'Ending Page (Started at $_startPage)',
-                border: const OutlineInputBorder(),
-                suffixText: _isAudiobook
-                    ? '/ ${Formatters.formatHhMm(widget.book.totalDurationMinutes ?? 0)}'
-                    : '/ ${widget.book.pageCount}',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Resume Timer'),
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Book: ${widget.book.title}',
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Save Session'),
-          ),
+          const SizedBox(height: 8),
+          Text('Time: ${_formatDuration(_elapsedSeconds)}'),
+          const SizedBox(height: 16),
         ],
       ),
     );
 
-    if (completed == true && mounted) {
+    if (endText != null && mounted) {
       final db = ref.read(appDatabaseProvider);
       final now = DateTime.now().millisecondsSinceEpoch;
       final duration = _elapsedSeconds > 0 ? _elapsedSeconds : 1;
 
       if (_isAudiobook) {
-        final parsedMins = Formatters.parseHhMm(endController.text) ??
-            (startListenedMins + addedMins);
+        final parsedMins =
+            Formatters.parseHhMm(endText) ?? (startListenedMins + addedMins);
         final totalMins = widget.book.totalDurationMinutes ?? 0;
         final clampedEnd = parsedMins < 0 ? 0 : parsedMins;
 
@@ -304,7 +290,9 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
             lastReadAt: drift.Value(now),
             status: isFinished
                 ? 'finished'
-                : (widget.book.status == 'tbr' ? 'reading' : widget.book.status),
+                : (widget.book.status == 'tbr'
+                    ? 'reading'
+                    : widget.book.status),
             finishedAt: isFinished
                 ? drift.Value(widget.book.finishedAt ?? now)
                 : drift.Value(widget.book.finishedAt),
@@ -312,25 +300,11 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
           ),
         );
 
-        if (isFinished &&
-            widget.book.status != ReadingStatus.finished.id &&
-            widget.book.finishedAt != null) {
-          final cycles = await db.sessionDao.getReadCyclesForBook(widget.book.id);
-          final nextCycle = cycles.isEmpty
-              ? 2
-              : cycles.map((c) => c.cycleNumber).reduce((a, b) => a > b ? a : b) +
-                  1;
-          await db.sessionDao.insertReadCycle(
-            ReadCyclesCompanion.insert(
-              id: _uuid.v4(),
-              bookId: widget.book.id,
-              cycleNumber: drift.Value(nextCycle),
-              startedAt: drift.Value(_sessionStartTimeMs ?? now),
-              finishedAt: drift.Value(now),
-              createdAt: now,
-            ),
-          );
-        }
+        await _recordRereadCycleIfNeeded(
+          db,
+          isFinished: isFinished,
+          now: now,
+        );
 
         await _clearPersistedState();
 
@@ -351,7 +325,7 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
         return;
       }
 
-      final endPage = int.tryParse(endController.text) ?? _startPage;
+      final endPage = int.tryParse(endText) ?? _startPage;
       final pagesRead = (endPage - _startPage).clamp(0, widget.book.pageCount);
       final speedPpm = (pagesRead / (duration / 60.0)).toStringAsFixed(1);
 
@@ -367,44 +341,28 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
         ),
       );
 
-      // 2. Update book status if reached the end
-      if (endPage >= widget.book.pageCount) {
-        await db.bookDao.updateBook(
-          widget.book.copyWith(
-            status: 'finished',
-            finishedAt: drift.Value(widget.book.finishedAt ?? now),
-            updatedAt: now,
-          ),
-        );
-        if (widget.book.status != ReadingStatus.finished.id &&
-            widget.book.finishedAt != null) {
-          final cycles =
-              await db.sessionDao.getReadCyclesForBook(widget.book.id);
-          final nextCycle = cycles.isEmpty
-              ? 2
-              : cycles
-                      .map((c) => c.cycleNumber)
-                      .reduce((a, b) => a > b ? a : b) +
-                  1;
-          await db.sessionDao.insertReadCycle(
-            ReadCyclesCompanion.insert(
-              id: _uuid.v4(),
-              bookId: widget.book.id,
-              cycleNumber: drift.Value(nextCycle),
-              startedAt: drift.Value(_sessionStartTimeMs ?? now),
-              finishedAt: drift.Value(now),
-              createdAt: now,
-            ),
-          );
-        }
-      } else if (widget.book.status == 'tbr') {
-        await db.bookDao.updateBook(
-          widget.book.copyWith(
-            status: 'reading',
-            updatedAt: now,
-          ),
-        );
-      }
+      // 2. Sync lastReadPage, lastReadAt, and completion state without
+      // clearing any prior finishedAt timestamp during rereads.
+      final isFinished = endPage >= widget.book.pageCount;
+      final nextStatus = isFinished
+          ? 'finished'
+          : (widget.book.status == 'tbr' ? 'reading' : widget.book.status);
+      await db.bookDao.updateBook(
+        widget.book.copyWith(
+          lastReadPage: endPage,
+          lastReadAt: drift.Value(now),
+          status: nextStatus,
+          finishedAt: isFinished
+              ? drift.Value(widget.book.finishedAt ?? now)
+              : drift.Value(widget.book.finishedAt),
+          updatedAt: now,
+        ),
+      );
+      await _recordRereadCycleIfNeeded(
+        db,
+        isFinished: isFinished,
+        now: now,
+      );
 
       await _clearPersistedState();
 
@@ -421,6 +379,32 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
     } else {
       _startTimer();
     }
+  }
+
+  Future<void> _recordRereadCycleIfNeeded(
+    AppDatabase db, {
+    required bool isFinished,
+    required int now,
+  }) async {
+    if (!isFinished ||
+        widget.book.status == ReadingStatus.finished.id ||
+        widget.book.finishedAt == null) {
+      return;
+    }
+    final cycles = await db.sessionDao.getReadCyclesForBook(widget.book.id);
+    final nextCycle = cycles.isEmpty
+        ? 2
+        : cycles.map((c) => c.cycleNumber).reduce((a, b) => a > b ? a : b) + 1;
+    await db.sessionDao.insertReadCycle(
+      ReadCyclesCompanion.insert(
+        id: _uuid.v4(),
+        bookId: widget.book.id,
+        cycleNumber: drift.Value(nextCycle),
+        startedAt: drift.Value(_sessionStartTimeMs ?? now),
+        finishedAt: drift.Value(now),
+        createdAt: now,
+      ),
+    );
   }
 
   String _formatDuration(int totalSeconds) =>
@@ -631,10 +615,10 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
 
   Widget _buildSleepTimerCard(AudiobookPlaybackState audioState) {
     final remaining = _sleepRemainingSeconds;
-    final remainingAudioSecs = audioState.isLoaded &&
-            audioState.duration > audioState.position
-        ? (audioState.duration - audioState.position).inSeconds
-        : null;
+    final remainingAudioSecs =
+        audioState.isLoaded && audioState.duration > audioState.position
+            ? (audioState.duration - audioState.position).inSeconds
+            : null;
 
     return Card(
       elevation: 0,
@@ -701,8 +685,7 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
                 if (remainingAudioSecs != null && remainingAudioSecs > 0)
                   ChoiceChip(
                     label: const Text('End of Track'),
-                    selected:
-                        remaining != null && _selectedSleepMinutes == -1,
+                    selected: remaining != null && _selectedSleepMinutes == -1,
                     onSelected: (_) =>
                         _setSleepTimer(-1, exactSeconds: remainingAudioSecs),
                   ),
@@ -811,6 +794,8 @@ class _ReadingTimerScreenState extends ConsumerState<ReadingTimerScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: accentColor,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor: accentColor.withOpacity(0.35),
+                    disabledForegroundColor: Colors.white70,
                   ),
                   icon: Icon(
                     audioState.isPlaying ? Icons.pause : Icons.play_arrow,

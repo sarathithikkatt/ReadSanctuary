@@ -62,6 +62,7 @@ class _EditBookDialogState extends State<EditBookDialog> {
   late String _format;
   int? _lentAt;
   String? _pdfPath;
+  String? _audioPath;
 
   @override
   void initState() {
@@ -99,6 +100,7 @@ class _EditBookDialogState extends State<EditBookDialog> {
     _format = widget.book.format;
     _lentAt = widget.book.lentAt;
     _pdfPath = widget.book.pdfPath;
+    _audioPath = widget.book.audioPath;
   }
 
   @override
@@ -129,10 +131,10 @@ class _EditBookDialogState extends State<EditBookDialog> {
             widget.book.listenedDurationMinutes)
         : widget.book.listenedDurationMinutes;
     final isLent = _status == ReadingStatus.lent.id;
-    final effectiveLentAt = isLent ? (_lentAt ?? widget.book.lentAt ?? now) : null;
-    final effectiveRemindDays = isLent
-        ? int.tryParse(_remindDaysCtrl.text.trim())
-        : null;
+    final effectiveLentAt =
+        isLent ? (_lentAt ?? widget.book.lentAt ?? now) : null;
+    final effectiveRemindDays =
+        isLent ? int.tryParse(_remindDaysCtrl.text.trim()) : null;
     final seriesIdx = double.tryParse(_seriesIdxCtrl.text.trim());
 
     final updatedBook = widget.book.copyWith(
@@ -140,9 +142,7 @@ class _EditBookDialogState extends State<EditBookDialog> {
           ? _titleCtrl.text.trim()
           : widget.book.title,
       subtitle: drift.Value(
-        _subtitleCtrl.text.trim().isNotEmpty
-            ? _subtitleCtrl.text.trim()
-            : null,
+        _subtitleCtrl.text.trim().isNotEmpty ? _subtitleCtrl.text.trim() : null,
       ),
       pageCount: pages,
       format: _format,
@@ -167,6 +167,7 @@ class _EditBookDialogState extends State<EditBookDialog> {
       ),
       seriesIndex: drift.Value(seriesIdx),
       pdfPath: drift.Value(_pdfPath),
+      audioPath: drift.Value(_audioPath),
       updatedAt: now,
     );
 
@@ -198,8 +199,8 @@ class _EditBookDialogState extends State<EditBookDialog> {
     }
   }
 
-  Widget _buildSubRatingSlider(
-      IconData icon, String label, double value, ValueChanged<double> onChanged) {
+  Widget _buildSubRatingSlider(IconData icon, String label, double value,
+      ValueChanged<double> onChanged) {
     return Column(
       children: [
         Row(
@@ -209,7 +210,8 @@ class _EditBookDialogState extends State<EditBookDialog> {
               children: [
                 Icon(icon, size: 15, color: Colors.grey.shade700),
                 const SizedBox(width: 6),
-                Text(label, style: const TextStyle(fontSize: 13, fontFamily: 'Roboto')),
+                Text(label,
+                    style: const TextStyle(fontSize: 13, fontFamily: 'Roboto')),
               ],
             ),
             Row(
@@ -374,53 +376,85 @@ class _EditBookDialogState extends State<EditBookDialog> {
               ),
             ],
             const SizedBox(height: 12),
-            Builder(
-              builder: (context) {
-                final isEpub = _pdfPath != null &&
-                    (_pdfPath!.toLowerCase().endsWith('.epub') ||
-                        _pdfPath!.toLowerCase().endsWith('.epub3'));
-                return SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    icon: Icon(_pdfPath != null
-                        ? (isEpub ? Icons.auto_stories : Icons.picture_as_pdf)
-                        : Icons.upload_file),
-                    label: Text(
-                      _pdfPath != null
-                          ? '${isEpub ? "eBook" : "PDF"}: ${_pdfPath!.split('/').last}'
-                          : 'Attach / Upload Book (PDF / EPUB)',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onPressed: () async {
-                      final storage = ImageStorageHelper();
-                      final path =
-                          await storage.pickAndSavePdf(bookId: widget.book.id);
-                      if (path != null && mounted) {
-                        setState(() {
-                          _pdfPath = path;
-                          _format = BookFormat.ebook.id;
-                        });
-                      }
-                    },
+            if (_format == BookFormat.audiobook.id)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: Icon(
+                    _audioPath != null
+                        ? Icons.audiotrack
+                        : Icons.library_music_outlined,
                   ),
-                );
-              },
-            ),
+                  label: Text(
+                    _audioPath != null
+                        ? 'Audio: ${_audioPath!.split('/').last}'
+                        : 'Attach Audiobook File (MP3 / M4B)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onPressed: () async {
+                    final storage = ImageStorageHelper();
+                    final path = await storage.pickAndSaveAudiobook(
+                        bookId: widget.book.id);
+                    if (path != null && mounted) {
+                      setState(() {
+                        _audioPath = path;
+                        _format = BookFormat.audiobook.id;
+                      });
+                    }
+                  },
+                ),
+              )
+            else
+              Builder(
+                builder: (context) {
+                  final isEpub = _pdfPath != null &&
+                      (_pdfPath!.toLowerCase().endsWith('.epub') ||
+                          _pdfPath!.toLowerCase().endsWith('.epub3'));
+                  return SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: Icon(_pdfPath != null
+                          ? (isEpub ? Icons.auto_stories : Icons.picture_as_pdf)
+                          : Icons.upload_file),
+                      label: Text(
+                        _pdfPath != null
+                            ? '${isEpub ? "eBook" : "PDF"}: ${_pdfPath!.split('/').last}'
+                            : 'Attach / Upload Book (PDF / EPUB)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      onPressed: () async {
+                        final storage = ImageStorageHelper();
+                        final path = await storage.pickAndSavePdf(
+                            bookId: widget.book.id);
+                        if (path != null && mounted) {
+                          setState(() {
+                            _pdfPath = path;
+                            _format = BookFormat.ebook.id;
+                          });
+                        }
+                      },
+                    ),
+                  );
+                },
+              ),
             const SizedBox(height: 16),
             const Divider(),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text('Overall Rating:',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontFamily: 'Roboto')),
+                    style: TextStyle(
+                        fontWeight: FontWeight.bold, fontFamily: 'Roboto')),
                 Row(
                   children: [
                     Text(
                       _rating > 0 ? _rating.toStringAsFixed(2) : 'No rating',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: _rating > 0 ? Colors.amber.shade800 : Colors.grey,
+                        color:
+                            _rating > 0 ? Colors.amber.shade800 : Colors.grey,
                         fontFamily: 'Roboto',
                       ),
                     ),
@@ -475,9 +509,12 @@ class _EditBookDialogState extends State<EditBookDialog> {
             ),
             if (_showSubRatings) ...[
               const SizedBox(height: 8),
-              _buildSubRatingSlider(Icons.menu_book_outlined, 'Plot', _ratingPlot,
-                  (val) => setState(() => _ratingPlot = val)),
-              _buildSubRatingSlider(Icons.people_outline, 'Characters', _ratingCharacters,
+              _buildSubRatingSlider(Icons.menu_book_outlined, 'Plot',
+                  _ratingPlot, (val) => setState(() => _ratingPlot = val)),
+              _buildSubRatingSlider(
+                  Icons.people_outline,
+                  'Characters',
+                  _ratingCharacters,
                   (val) => setState(() => _ratingCharacters = val)),
               _buildSubRatingSlider(Icons.edit_note, 'Writing', _ratingWriting,
                   (val) => setState(() => _ratingWriting = val)),
@@ -486,7 +523,8 @@ class _EditBookDialogState extends State<EditBookDialog> {
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
-                  style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                  style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact),
                   icon: const Icon(Icons.auto_awesome, size: 15),
                   label: const Text('Auto-Average to Overall',
                       style: TextStyle(fontSize: 12)),

@@ -142,7 +142,8 @@ class RestoreBackupService {
       if (id.isEmpty) return false;
       final existing = noteMap[id];
       if (existing == null) return true;
-      return (r['highlight_color'] != null && existing.highlightColor == null) ||
+      return (r['highlight_color'] != null &&
+              existing.highlightColor == null) ||
           (r['annotation'] != null && existing.annotation == null);
     }).length;
 
@@ -243,13 +244,18 @@ class RestoreBackupService {
       }
 
       // 2. Restore Books (Smart LWW Merge matching by ID or ISBN-13)
-      final existingBooks =
-          await db.bookDao.getAllBooks(includeDeleted: true);
+      final existingBooks = await db.bookDao.getAllBooks(includeDeleted: true);
       final bookIdMap = {for (final b in existingBooks) b.id: b};
       final bookIsbnMap = {
         for (final b in existingBooks)
           if (b.isbn13 != null && b.isbn13!.isNotEmpty) b.isbn13!: b
       };
+
+      // Maps backup book IDs to existing local book IDs when ISBN-13 deduplication
+      // merges a backup book into a differently-IDed local book so child records
+      // (shelf items, sessions, notes, read cycles) do not become orphaned.
+      final bookIdRemap = <String, String>{};
+      String remapBookId(String rawId) => bookIdRemap[rawId] ?? rawId;
 
       for (final raw in snapshot.books) {
         final id = raw['id']?.toString() ?? '';
@@ -263,9 +269,13 @@ class RestoreBackupService {
         if (existing == null && isbn13 != null && isbn13.isNotEmpty) {
           existing = bookIsbnMap[isbn13];
         }
+        if (existing != null && existing.id != id) {
+          bookIdRemap[id] = existing.id;
+        }
 
         final decisionKey = existing?.id ?? id;
-        final explicitDecision = bookDecisions?[decisionKey] ?? bookDecisions?[id];
+        final explicitDecision =
+            bookDecisions?[decisionKey] ?? bookDecisions?[id];
         final companion = _bookCompanionFromRaw(
           raw,
           targetId: existing?.id ?? id,
@@ -296,15 +306,19 @@ class RestoreBackupService {
         if (id.isEmpty) continue;
 
         if (!itemMap.containsKey(id)) {
+          final rawBookId = raw['book_id']?.toString();
           final companion = ShelfItemsCompanion(
             id: Value(id),
             shelfId: Value(raw['shelf_id']?.toString() ?? ''),
             itemType: Value(raw['item_type']?.toString() ?? 'book'),
-            bookId: Value(raw['book_id']?.toString()),
+            bookId: Value(
+              rawBookId != null && rawBookId.isNotEmpty
+                  ? remapBookId(rawBookId)
+                  : rawBookId,
+            ),
             propAssetId: Value(raw['prop_asset_id']?.toString()),
             displayMode: Value(raw['display_mode']?.toString() ?? 'spine'),
-            positionIndex:
-                Value((raw['position_index'] as num?)?.toInt() ?? 0),
+            positionIndex: Value((raw['position_index'] as num?)?.toInt() ?? 0),
           );
           await db.into(db.shelfItems).insert(companion);
         }
@@ -312,7 +326,8 @@ class RestoreBackupService {
 
       // 4. Restore BookShelves (Many-to-many junction)
       for (final raw in snapshot.bookShelves) {
-        final bookId = raw['book_id']?.toString() ?? '';
+        final rawBookId = raw['book_id']?.toString() ?? '';
+        final bookId = rawBookId.isNotEmpty ? remapBookId(rawBookId) : '';
         final shelfId = raw['shelf_id']?.toString() ?? '';
         if (bookId.isNotEmpty && shelfId.isNotEmpty) {
           await db.into(db.bookShelves).insert(
@@ -334,7 +349,7 @@ class RestoreBackupService {
         if (id.isNotEmpty && !sessionMap.containsKey(id)) {
           final companion = ReadingSessionsCompanion(
             id: Value(id),
-            bookId: Value(raw['book_id']?.toString() ?? ''),
+            bookId: Value(remapBookId(raw['book_id']?.toString() ?? '')),
             startTime: Value((raw['start_time'] as num?)?.toInt() ?? 0),
             durationSeconds:
                 Value((raw['duration_seconds'] as num?)?.toInt() ?? 0),
@@ -361,7 +376,7 @@ class RestoreBackupService {
         if (existing == null) {
           final companion = BookNotesCompanion(
             id: Value(id),
-            bookId: Value(raw['book_id']?.toString() ?? ''),
+            bookId: Value(remapBookId(raw['book_id']?.toString() ?? '')),
             noteType: Value(raw['note_type']?.toString() ?? 'thought'),
             content: Value(raw['content']?.toString() ?? ''),
             pageNumber: Value((raw['page_number'] as num?)?.toInt()),
@@ -372,7 +387,8 @@ class RestoreBackupService {
           );
           await db.into(db.bookNotes).insert(companion);
           notesMerged++;
-        } else if ((highlightColor != null && existing.highlightColor == null) ||
+        } else if ((highlightColor != null &&
+                existing.highlightColor == null) ||
             (annotation != null && existing.annotation == null)) {
           await (db.update(db.bookNotes)..where((t) => t.id.equals(id))).write(
             BookNotesCompanion(
@@ -394,7 +410,7 @@ class RestoreBackupService {
         if (id.isNotEmpty && !cycleMap.containsKey(id)) {
           final companion = ReadCyclesCompanion(
             id: Value(id),
-            bookId: Value(raw['book_id']?.toString() ?? ''),
+            bookId: Value(remapBookId(raw['book_id']?.toString() ?? '')),
             cycleNumber: Value((raw['cycle_number'] as num?)?.toInt() ?? 1),
             startedAt: Value((raw['started_at'] as num?)?.toInt()),
             finishedAt: Value((raw['finished_at'] as num?)?.toInt()),
@@ -534,7 +550,8 @@ class RestoreBackupService {
     }
 
     final incomingPage = (raw['last_read_page'] as num?)?.toInt() ?? 1;
-    final incomingListened = (raw['listened_duration_minutes'] as num?)?.toInt();
+    final incomingListened =
+        (raw['listened_duration_minutes'] as num?)?.toInt();
     if (existing.format == 'audiobook' || incomingFormat == 'audiobook') {
       final localMin = existing.listenedDurationMinutes ?? 0;
       final incMin = incomingListened ?? 0;

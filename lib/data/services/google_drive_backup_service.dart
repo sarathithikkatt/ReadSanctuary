@@ -211,8 +211,8 @@ class GoogleDriveBackupService {
       ..sort((a, b) => a.path.compareTo(b.path));
 
     for (final file in files) {
-      final rel = p.posix
-          .joinAll(p.split(p.relative(file.path, from: mediaDir.path)));
+      final rel =
+          p.posix.joinAll(p.split(p.relative(file.path, from: mediaDir.path)));
       final bytes = await file.readAsBytes();
       final digest = sha256.convert(bytes).toString();
       final stat = await file.stat();
@@ -231,31 +231,46 @@ class GoogleDriveBackupService {
   }
 
   /// Incrementally syncs media files with Google Drive `appDataFolder` using `media_manifest.json`.
+  /// Signs in (silently first, then interactively) and returns an authenticated
+  /// Drive API client, or an explicit error message if sign-in fails.
+  Future<({drive.DriveApi? api, String? errorMessage})> _acquireDriveApi({
+    required String signInPrompt,
+  }) async {
+    var account = _googleSignIn.currentUser;
+    account ??= await _googleSignIn.signInSilently();
+    account ??= await _googleSignIn.signIn();
+
+    if (account == null) {
+      return (api: null, errorMessage: signInPrompt);
+    }
+
+    final authClient = await _googleSignIn.authenticatedClient();
+    if (authClient == null) {
+      return (
+        api: null,
+        errorMessage: 'Failed to acquire authenticated Drive client.',
+      );
+    }
+
+    return (api: drive.DriveApi(authClient), errorMessage: null);
+  }
+
   Future<BackupOperationResult> syncMediaWithDrive({
     required Directory mediaDir,
     bool includeEbooks = false,
   }) async {
     try {
-      var account = _googleSignIn.currentUser;
-      account ??= await _googleSignIn.signInSilently();
-      account ??= await _googleSignIn.signIn();
-
-      if (account == null) {
-        return const BackupOperationResult(
+      final auth = await _acquireDriveApi(
+        signInPrompt: 'Google Sign-In required for media sync.',
+      );
+      if (auth.api == null) {
+        return BackupOperationResult(
           success: false,
-          message: 'Google Sign-In required for media sync.',
+          message: auth.errorMessage!,
         );
       }
 
-      final authClient = await _googleSignIn.authenticatedClient();
-      if (authClient == null) {
-        return const BackupOperationResult(
-          success: false,
-          message: 'Failed to acquire authenticated Drive client.',
-        );
-      }
-
-      final driveApi = drive.DriveApi(authClient);
+      final driveApi = auth.api!;
       final localManifest = await buildLocalMediaManifest(mediaDir);
 
       // 1. Fetch remote media_manifest.json if present
@@ -465,26 +480,17 @@ class GoogleDriveBackupService {
     required AppDatabase db,
   }) async {
     try {
-      var account = _googleSignIn.currentUser;
-      account ??= await _googleSignIn.signInSilently();
-      account ??= await _googleSignIn.signIn();
-
-      if (account == null) {
-        return const BackupOperationResult(
+      final auth = await _acquireDriveApi(
+        signInPrompt: 'Google Sign-In required for cloud sync.',
+      );
+      if (auth.api == null) {
+        return BackupOperationResult(
           success: false,
-          message: 'Google Sign-In required for cloud sync.',
+          message: auth.errorMessage!,
         );
       }
 
-      final authClient = await _googleSignIn.authenticatedClient();
-      if (authClient == null) {
-        return const BackupOperationResult(
-          success: false,
-          message: 'Failed to acquire authenticated Drive client.',
-        );
-      }
-
-      final driveApi = drive.DriveApi(authClient);
+      final driveApi = auth.api!;
       await db.checkpointWal();
 
       // Serialize to Gzipped bytes
@@ -534,26 +540,14 @@ class GoogleDriveBackupService {
   Future<({BackupSnapshotDto? snapshot, String message})>
       downloadLatestRsbkSnapshot() async {
     try {
-      var account = _googleSignIn.currentUser;
-      account ??= await _googleSignIn.signInSilently();
-      account ??= await _googleSignIn.signIn();
-
-      if (account == null) {
-        return (
-          snapshot: null,
-          message: 'Google Sign-In required to restore backup.',
-        );
+      final auth = await _acquireDriveApi(
+        signInPrompt: 'Google Sign-In required to restore backup.',
+      );
+      if (auth.api == null) {
+        return (snapshot: null, message: auth.errorMessage!);
       }
 
-      final authClient = await _googleSignIn.authenticatedClient();
-      if (authClient == null) {
-        return (
-          snapshot: null,
-          message: 'Failed to acquire authenticated Drive client.',
-        );
-      }
-
-      final driveApi = drive.DriveApi(authClient);
+      final driveApi = auth.api!;
 
       final fileList = await driveApi.files.list(
         spaces: 'appDataFolder',
@@ -654,26 +648,17 @@ class GoogleDriveBackupService {
     required AppDatabase db,
   }) async {
     try {
-      var account = _googleSignIn.currentUser;
-      account ??= await _googleSignIn.signInSilently();
-      account ??= await _googleSignIn.signIn();
-
-      if (account == null) {
-        return const BackupOperationResult(
+      final auth = await _acquireDriveApi(
+        signInPrompt: 'Google Sign-In required for cloud sync.',
+      );
+      if (auth.api == null) {
+        return BackupOperationResult(
           success: false,
-          message: 'Google Sign-In required for cloud sync.',
+          message: auth.errorMessage!,
         );
       }
 
-      final authClient = await _googleSignIn.authenticatedClient();
-      if (authClient == null) {
-        return const BackupOperationResult(
-          success: false,
-          message: 'Failed to acquire authenticated Drive client.',
-        );
-      }
-
-      final driveApi = drive.DriveApi(authClient);
+      final driveApi = auth.api!;
 
       // 2. Flush SQLite WAL so all data is in app_database.sqlite
       await db.checkpointWal();
@@ -747,26 +732,17 @@ class GoogleDriveBackupService {
     required WidgetRef ref,
   }) async {
     try {
-      var account = _googleSignIn.currentUser;
-      account ??= await _googleSignIn.signInSilently();
-      account ??= await _googleSignIn.signIn();
-
-      if (account == null) {
-        return const BackupOperationResult(
+      final auth = await _acquireDriveApi(
+        signInPrompt: 'Google Sign-In required to restore backup.',
+      );
+      if (auth.api == null) {
+        return BackupOperationResult(
           success: false,
-          message: 'Google Sign-In required to restore backup.',
+          message: auth.errorMessage!,
         );
       }
 
-      final authClient = await _googleSignIn.authenticatedClient();
-      if (authClient == null) {
-        return const BackupOperationResult(
-          success: false,
-          message: 'Failed to acquire authenticated Drive client.',
-        );
-      }
-
-      final driveApi = drive.DriveApi(authClient);
+      final driveApi = auth.api!;
 
       final fileList = await driveApi.files.list(
         spaces: 'appDataFolder',

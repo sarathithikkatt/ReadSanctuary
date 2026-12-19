@@ -228,7 +228,8 @@ class DiagnosticLogService {
 
     if (!persistToDisk) {
       _hydrated = true;
-      _lastKnownSizeBytes += utf8.encode('${jsonEncode(entry.toJson())}\n').length;
+      _lastKnownSizeBytes +=
+          utf8.encode('${jsonEncode(entry.toJson())}\n').length;
       return Future<void>.value();
     }
 
@@ -289,8 +290,10 @@ class DiagnosticLogService {
   Future<List<DiagnosticLogEntry>> getEntries({
     LogSeverity? levelFilter,
   }) async {
-    await _ioChain;
-    await _ensureHydrated();
+    if (persistToDisk) {
+      await _ioChain;
+      await _ensureHydrated();
+    }
     final iterable = levelFilter == null
         ? _memoryBuffer
         : _memoryBuffer.where((e) => e.level == levelFilter);
@@ -299,8 +302,10 @@ class DiagnosticLogService {
 
   /// Returns current diagnostic log size in bytes.
   Future<int> getLogSizeBytes() async {
-    await _ioChain;
-    await _ensureHydrated();
+    if (persistToDisk) {
+      await _ioChain;
+      await _ensureHydrated();
+    }
     return _lastKnownSizeBytes;
   }
 
@@ -319,7 +324,8 @@ class DiagnosticLogService {
       ..writeln('Platform: $platformSummary')
       ..writeln('Generated (UTC): ${_clock().toUtc().toIso8601String()}')
       ..writeln('Entries: ${entries.length}')
-      ..writeln('Privacy Notice: Generated locally; tokens and keys are redacted.')
+      ..writeln(
+          'Privacy Notice: Generated locally; tokens and keys are redacted.')
       ..writeln('=' * 60);
 
     if (entries.isEmpty) {

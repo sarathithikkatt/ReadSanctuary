@@ -157,11 +157,12 @@ void main() {
       expect(result.authors, ['Patrick Rothfuss']);
       // Enriched from OpenLibrary
       expect(result.pageCount, 662);
-      expect(result.coverUrl,
-          'https://covers.openlibrary.org/b/id/12345-L.jpg');
+      expect(
+          result.coverUrl, 'https://covers.openlibrary.org/b/id/12345-L.jpg');
     });
 
-    test('Falls back to OpenLibrary entirely if Google Books returns empty/null',
+    test(
+        'Falls back to OpenLibrary entirely if Google Books returns empty/null',
         () async {
       final gbDio = Dio();
       gbDio.httpClientAdapter = MockDioAdapter((options) {

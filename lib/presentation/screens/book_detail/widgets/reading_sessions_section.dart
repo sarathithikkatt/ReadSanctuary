@@ -36,12 +36,14 @@ class ReadingSessionsSection extends StatelessWidget {
               const SizedBox(width: 8),
               TextButton.icon(
                 icon: const Icon(Icons.add, size: 16),
-                label: const Text('Log Manually', style: TextStyle(fontSize: 12)),
+                label:
+                    const Text('Log Manually', style: TextStyle(fontSize: 12)),
                 style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
-                onPressed: () => LogManualSessionDialog.show(context, book: book),
+                onPressed: () =>
+                    LogManualSessionDialog.show(context, book: book),
               ),
             ],
           ],

@@ -150,7 +150,8 @@ void main() {
     expect(challenges.single.targetValue, 3000);
   });
 
-  test('fixture v3 .rsbk imports cleanly into v9 schema with empty readingChallenges',
+  test(
+      'fixture v3 .rsbk imports cleanly into v9 schema with empty readingChallenges',
       () async {
     final v3Fixture = {
       'schema_version': 3,

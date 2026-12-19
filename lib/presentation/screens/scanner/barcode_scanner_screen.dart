@@ -146,9 +146,9 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
       final now = DateTime.now().millisecondsSinceEpoch;
       final bookId = _uuid.v4();
 
-      const spineColors = SpineColors.fallback;
       final title = metadata?.title ?? 'ISBN: $isbn';
       final authors = metadata?.authors ?? ['Unknown'];
+      final spineColors = ColorExtractor.generateFromTitle(title);
 
       if (!allowDuplicate) {
         final existing = await db.bookDao.findDuplicateBook(
@@ -232,7 +232,8 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text(duplicate != null ? 'Duplicate Book Detected' : 'Book Found'),
+            title: Text(
+                duplicate != null ? 'Duplicate Book Detected' : 'Book Found'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -362,6 +363,10 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                     if (shelves.isEmpty) return const SizedBox.shrink();
                     _selectedShelfId ??= shelves.first.id;
 
+                    final validShelfId =
+                        shelves.any((s) => s.id == _selectedShelfId)
+                            ? _selectedShelfId
+                            : null;
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12.0),
                       decoration: BoxDecoration(
@@ -369,11 +374,12 @@ class _BarcodeScannerScreenState extends ConsumerState<BarcodeScannerScreen> {
                         borderRadius: BorderRadius.circular(8.0),
                       ),
                       child: DropdownButton<String>(
-                        value: _selectedShelfId,
+                        value: validShelfId,
                         dropdownColor: Colors.grey.shade900,
                         underline: const SizedBox.shrink(),
                         isExpanded: true,
-                        style: const TextStyle(color: Colors.white, fontFamily: 'Roboto'),
+                        style: const TextStyle(
+                            color: Colors.white, fontFamily: 'Roboto'),
                         items: shelves
                             .map((s) => DropdownMenuItem(
                                 value: s.id, child: Text(s.name)))

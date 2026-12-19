@@ -80,8 +80,9 @@ class ShelfHomeWidgetView extends StatelessWidget {
                         Icon(
                           Icons.auto_stories,
                           size: 15.0,
-                          color:
-                              wallTheme.isDark ? Colors.white70 : Colors.black87,
+                          color: wallTheme.isDark
+                              ? Colors.white70
+                              : Colors.black87,
                         ),
                         const SizedBox(width: 6.0),
                         Flexible(

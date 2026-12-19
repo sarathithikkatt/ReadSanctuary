@@ -47,8 +47,8 @@ void main() {
 
     test('Saves PDF bytes and returns relative path', () async {
       final pdfBytes = Uint8List.fromList([0x25, 0x50, 0x44, 0x46]); // %PDF
-      final relativePath =
-          await storageHelper.savePdfBytes(pdfBytes, filename: 'sample_book.pdf');
+      final relativePath = await storageHelper.savePdfBytes(pdfBytes,
+          filename: 'sample_book.pdf');
 
       expect(relativePath, 'pdfs/sample_book.pdf');
       expect(await storageHelper.fileExists(relativePath), isTrue);

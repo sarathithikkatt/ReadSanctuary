@@ -51,8 +51,8 @@ void main() {
 
       // Save to artifact directory
       try {
-        final artFile =
-            File(p.join(artifactDirPath, 'screenshots', 'widget_test', filename));
+        final artFile = File(
+            p.join(artifactDirPath, 'screenshots', 'widget_test', filename));
         if (!artFile.parent.existsSync()) {
           artFile.parent.createSync(recursive: true);
         }
@@ -72,12 +72,73 @@ void main() {
       dummySpineFile = File(p.join(tempDir.path, 'test_spine.jpg'));
 
       final dummyPngBytes = Uint8List.fromList([
-        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-        0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-        0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+        0x00,
+        0x00,
+        0x00,
+        0x0D,
+        0x49,
+        0x48,
+        0x44,
+        0x52,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x08,
+        0x06,
+        0x00,
+        0x00,
+        0x00,
+        0x1F,
+        0x15,
+        0xC4,
+        0x89,
+        0x00,
+        0x00,
+        0x00,
+        0x0A,
+        0x49,
+        0x44,
+        0x41,
+        0x54,
+        0x78,
+        0x9C,
+        0x63,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x05,
+        0x00,
+        0x01,
+        0x0D,
+        0x0A,
+        0x2D,
+        0xB4,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x49,
+        0x45,
+        0x4E,
+        0x44,
+        0xAE,
+        0x42,
+        0x60,
+        0x82,
       ]);
 
       await dummyCoverFile.writeAsBytes(dummyPngBytes);
@@ -284,7 +345,8 @@ void main() {
       await tester.runAsync(() async {
         final element = tester.element(find.byType(Scaffold));
         await precacheImage(
-            const AssetImage('assets/images/props/plant_monstera.png'), element);
+            const AssetImage('assets/images/props/plant_monstera.png'),
+            element);
         await precacheImage(
             const AssetImage('assets/images/props/candle_amber.png'), element);
         await precacheImage(
@@ -299,8 +361,10 @@ void main() {
       expect(find.text('Project Hail Mary'), findsOneWidget);
       expect(find.text('Andy Weir'), findsOneWidget);
       expect(find.byType(BookSpine25DWidget), findsNWidgets(2));
-      expect(find.byType(BookCoverTiltWidget), findsNWidgets(2)); // Dune cover_out + Hobbit stacked
-      expect(find.byType(ShelfPropWidget), findsNWidgets(5)); // monstera, candle, glasses, gap, coffee
+      expect(find.byType(BookCoverTiltWidget),
+          findsNWidgets(2)); // Dune cover_out + Hobbit stacked
+      expect(find.byType(ShelfPropWidget),
+          findsNWidgets(5)); // monstera, candle, glasses, gap, coffee
 
       await saveScreenshot(
         tester,

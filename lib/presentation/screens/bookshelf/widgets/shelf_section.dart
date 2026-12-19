@@ -129,8 +129,8 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
                 ),
                 const SizedBox(width: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8.0, vertical: 2.0),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 8.0, vertical: 2.0),
                   decoration: BoxDecoration(
                     color: AppColors.primaryBurgundy.withOpacity(0.08),
                     borderRadius: BorderRadius.circular(10.0),
@@ -335,8 +335,8 @@ class _ShelfSectionState extends ConsumerState<ShelfSection> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 20.0, vertical: 8.0),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
                 child: Row(
                   children: [
                     if (item.propAssetId != null)

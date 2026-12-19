@@ -90,9 +90,8 @@ class AmbientSoundscapeService {
     Duration duration = const Duration(seconds: 3),
     int steps = 6,
   }) async {
-    final active = _players.entries
-        .where((e) => (_volumes[e.key] ?? 0.0) > 0.01)
-        .toList();
+    final active =
+        _players.entries.where((e) => (_volumes[e.key] ?? 0.0) > 0.01).toList();
     if (active.isEmpty) return;
 
     final stepDelay = Duration(

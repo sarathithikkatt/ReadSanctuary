@@ -145,9 +145,14 @@ class ReadingChallengeProgressHelper {
     );
   }
 
-  static bool matchesFormat(String actualFormat, String filterFormat) {
+  /// Returns whether [actualFormat] matches [filterFormat].
+  ///
+  /// Supports `null`/empty/`'all'` (matches everything), `'physical'` (matches
+  /// paperback or hardcover), or an exact case-insensitive format match.
+  static bool matchesFormat(String actualFormat, String? filterFormat) {
+    final filter = filterFormat?.trim().toLowerCase() ?? 'all';
+    if (filter.isEmpty || filter == 'all') return true;
     final actual = actualFormat.trim().toLowerCase();
-    final filter = filterFormat.trim().toLowerCase();
     if (filter == 'physical') {
       return actual == 'paperback' || actual == 'hardcover';
     }

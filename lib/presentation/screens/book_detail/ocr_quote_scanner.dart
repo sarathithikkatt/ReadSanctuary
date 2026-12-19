@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,7 +39,7 @@ class _OcrQuoteScannerState extends ConsumerState<OcrQuoteScanner> {
 
   @override
   void dispose() {
-    _textRecognizer.close();
+    unawaited(_textRecognizer.close().catchError((_) {}));
     _contentController.dispose();
     _pageController.dispose();
     super.dispose();

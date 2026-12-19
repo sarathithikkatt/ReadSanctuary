@@ -39,7 +39,8 @@ Future<void> main() async {
       }
 
       final hashIdx = rawTarget.indexOf('#');
-      final pathPart = hashIdx == -1 ? rawTarget : rawTarget.substring(0, hashIdx);
+      final pathPart =
+          hashIdx == -1 ? rawTarget : rawTarget.substring(0, hashIdx);
       final anchorPart =
           hashIdx == -1 ? null : rawTarget.substring(hashIdx + 1);
 
@@ -55,8 +56,7 @@ Future<void> main() async {
         final targetAnchors =
             _extractGitHubAnchors(await File(pathPart).readAsString());
         if (!targetAnchors.contains(anchorPart)) {
-          errors.add(
-              '${file.path}: broken cross-file anchor "$rawTarget"');
+          errors.add('${file.path}: broken cross-file anchor "$rawTarget"');
         }
       }
     }
@@ -68,7 +68,8 @@ Future<void> main() async {
     }
     exitCode = 1;
   } else {
-    stdout.writeln('All Markdown relative paths and anchor links resolved cleanly.');
+    stdout.writeln(
+        'All Markdown relative paths and anchor links resolved cleanly.');
   }
 }
 

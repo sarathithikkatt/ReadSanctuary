@@ -22,16 +22,22 @@ void main() {
   group('BookDuplicateDetector unit & DAO tests', () {
     test('normalizes ISBN-10 to canonical ISBN-13 accurately', () {
       // Dune (ISBN-10: 0441172717 -> ISBN-13: 9780441172719)
-      expect(BookDuplicateDetector.normalizeToIsbn13('0441172717'), '9780441172719');
-      expect(BookDuplicateDetector.normalizeToIsbn13('0-441-17271-7'), '9780441172719');
-      expect(BookDuplicateDetector.normalizeToIsbn13('978-0-441-17271-9'), '9780441172719');
+      expect(BookDuplicateDetector.normalizeToIsbn13('0441172717'),
+          '9780441172719');
+      expect(BookDuplicateDetector.normalizeToIsbn13('0-441-17271-7'),
+          '9780441172719');
+      expect(BookDuplicateDetector.normalizeToIsbn13('978-0-441-17271-9'),
+          '9780441172719');
 
       // Check digit 'X' on ISBN-10 (080442957X -> 9780804429573)
-      expect(BookDuplicateDetector.normalizeToIsbn13('080442957X'), '9780804429573');
+      expect(BookDuplicateDetector.normalizeToIsbn13('080442957X'),
+          '9780804429573');
       expect(BookDuplicateDetector.normalizeToIsbn13('invalid'), isNull);
     });
 
-    test('findDuplicateBook detects exact ISBN-13 and cross ISBN-10/ISBN-13 matches', () async {
+    test(
+        'findDuplicateBook detects exact ISBN-13 and cross ISBN-10/ISBN-13 matches',
+        () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       await db.bookDao.insertBook(
         BooksCompanion.insert(
@@ -66,7 +72,9 @@ void main() {
       expect(isbn10Match!.id, 'dup-book-1');
     });
 
-    test('findDuplicateBook handles normalized (title, author) punctuation and casing differences', () async {
+    test(
+        'findDuplicateBook handles normalized (title, author) punctuation and casing differences',
+        () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       await db.bookDao.insertBook(
         BooksCompanion.insert(
@@ -113,7 +121,9 @@ Book Id,Title,Author,ISBN,ISBN13,My Rating,Number of Pages,Exclusive Shelf
 2,Piranesi,Susanna Clarke,="163557563X",="9781635575637",5,245,currently-reading
 ''';
 
-    test('CsvDuplicateStrategy.skip skips duplicates and keeps only unique books', () async {
+    test(
+        'CsvDuplicateStrategy.skip skips duplicates and keeps only unique books',
+        () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       await db.bookDao.insertBook(
         BooksCompanion.insert(
@@ -142,7 +152,9 @@ Book Id,Title,Author,ISBN,ISBN13,My Rating,Number of Pages,Exclusive Shelf
       expect(result.books.single.title.value, 'Piranesi');
     });
 
-    test('CsvDuplicateStrategy.flag keeps candidates while recording duplicateMatches & warnings', () async {
+    test(
+        'CsvDuplicateStrategy.flag keeps candidates while recording duplicateMatches & warnings',
+        () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       await db.bookDao.insertBook(
         BooksCompanion.insert(
@@ -166,10 +178,14 @@ Book Id,Title,Author,ISBN,ISBN13,My Rating,Number of Pages,Exclusive Shelf
       expect(result.duplicateCount, 1);
       expect(result.duplicateMatches.single.candidate.title.value, 'Piranesi');
       expect(result.successCount, 2);
-      expect(result.warnings, anyElement(contains('Duplicate detected (Piranesi): Title & author match')));
+      expect(
+          result.warnings,
+          anyElement(
+              contains('Duplicate detected (Piranesi): Title & author match')));
     });
 
-    test('CsvDuplicateStrategy.allow imports all rows without filtering', () async {
+    test('CsvDuplicateStrategy.allow imports all rows without filtering',
+        () async {
       final now = DateTime.now().millisecondsSinceEpoch;
       await db.bookDao.insertBook(
         BooksCompanion.insert(

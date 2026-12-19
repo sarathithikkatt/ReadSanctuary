@@ -55,8 +55,6 @@ class MonthlyPagesBarChart extends StatelessWidget {
     final calculatedMaxY = maxPages > 0 ? (maxPages * 1.25) : 10.0;
 
     return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(

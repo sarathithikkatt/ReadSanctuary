@@ -92,7 +92,8 @@ class _LogManualSessionDialogState
 
     if (endPage < startPage) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Ending page cannot be less than start page.')),
+        const SnackBar(
+            content: Text('Ending page cannot be less than start page.')),
       );
       return;
     }
@@ -114,19 +115,43 @@ class _LogManualSessionDialogState
         ),
       );
 
-      // Update book's lastReadPage and status if finished
-      final isFinished = endPage >= _selectedBook!.pageCount;
+      // Update book's lastReadPage, lastReadAt, and completion state without
+      // clearing any earlier finishedAt date when logging a reread.
+      final book = _selectedBook!;
+      final isFinished = endPage >= book.pageCount;
       final now = DateTime.now().millisecondsSinceEpoch;
+      final nextStatus = isFinished
+          ? 'finished'
+          : (book.status == 'tbr' ? 'reading' : book.status);
       await db.bookDao.updateBook(
-        _selectedBook!.copyWith(
+        book.copyWith(
           lastReadPage: endPage,
-          status: isFinished ? 'finished' : _selectedBook!.status,
+          lastReadAt: drift.Value(now),
+          status: nextStatus,
           finishedAt: isFinished
-              ? drift.Value(_selectedBook!.finishedAt ?? now)
-              : const drift.Value(null),
+              ? drift.Value(book.finishedAt ?? now)
+              : drift.Value(book.finishedAt),
           updatedAt: now,
         ),
       );
+
+      if (isFinished && book.status != 'finished' && book.finishedAt != null) {
+        final cycles = await db.sessionDao.getReadCyclesForBook(book.id);
+        final nextCycle = cycles.isEmpty
+            ? 2
+            : cycles.map((c) => c.cycleNumber).reduce((a, b) => a > b ? a : b) +
+                1;
+        await db.sessionDao.insertReadCycle(
+          ReadCyclesCompanion.insert(
+            id: _uuid.v4(),
+            bookId: book.id,
+            cycleNumber: drift.Value(nextCycle),
+            startedAt: drift.Value(sessionEpochMs),
+            finishedAt: drift.Value(now),
+            createdAt: now,
+          ),
+        );
+      }
 
       if (mounted) {
         Navigator.of(context).pop(true);
@@ -158,7 +183,8 @@ class _LogManualSessionDialogState
         children: [
           Icon(Icons.history_edu, color: Colors.teal),
           SizedBox(width: 10),
-          Text('Log Reading Session', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text('Log Reading Session',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         ],
       ),
       content: SingleChildScrollView(
@@ -168,14 +194,16 @@ class _LogManualSessionDialogState
           children: [
             // Book Selector (if not preselected)
             if (widget.preselectedBook == null) ...[
-              const Text('Select Book:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const Text('Select Book:',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               const SizedBox(height: 6),
               StreamBuilder<List<Book>>(
                 stream: bookDao.watchAllBooks(),
                 builder: (context, snapshot) {
                   final books = snapshot.data ?? [];
                   if (books.isEmpty) {
-                    return const Text('No books in library. Please add a book first.');
+                    return const Text(
+                        'No books in library. Please add a book first.');
                   }
 
                   _selectedBook ??= books.first;
@@ -184,13 +212,16 @@ class _LogManualSessionDialogState
                     value: _selectedBook?.id,
                     isExpanded: true,
                     decoration: InputDecoration(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                     items: books.map((b) {
                       return DropdownMenuItem<String>(
                         value: b.id,
-                        child: Text(b.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        child: Text(b.title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
                       );
                     }).toList(),
                     onChanged: (id) {
@@ -198,7 +229,8 @@ class _LogManualSessionDialogState
                       setState(() {
                         _selectedBook = chosen;
                         _startPageCtrl.text = '${chosen.lastReadPage}';
-                        _endPageCtrl.text = '${(chosen.lastReadPage + 20).clamp(1, chosen.pageCount)}';
+                        _endPageCtrl.text =
+                            '${(chosen.lastReadPage + 20).clamp(1, chosen.pageCount)}';
                       });
                     },
                   );
@@ -207,7 +239,8 @@ class _LogManualSessionDialogState
               const SizedBox(height: 16),
             ] else ...[
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: Colors.grey.shade100,
                   borderRadius: BorderRadius.circular(8),
@@ -239,7 +272,8 @@ class _LogManualSessionDialogState
                     label: Text(DateFormat.yMMMd().format(_selectedDate)),
                     onPressed: _pickDate,
                     style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                   ),
@@ -248,7 +282,8 @@ class _LogManualSessionDialogState
                 IconButton(
                   tooltip: 'Set to Today',
                   icon: const Icon(Icons.today, color: Colors.teal),
-                  onPressed: () => setState(() => _selectedDate = DateTime.now()),
+                  onPressed: () =>
+                      setState(() => _selectedDate = DateTime.now()),
                 ),
               ],
             ),
@@ -263,7 +298,8 @@ class _LogManualSessionDialogState
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: 'Start Page',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                 ),
@@ -274,7 +310,8 @@ class _LogManualSessionDialogState
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
                       labelText: 'End Page',
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
                     ),
                   ),
                 ),
@@ -289,7 +326,8 @@ class _LogManualSessionDialogState
               decoration: InputDecoration(
                 labelText: 'Duration (Minutes)',
                 prefixIcon: const Icon(Icons.timer_outlined),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
               ),
             ),
           ],
@@ -304,14 +342,16 @@ class _LogManualSessionDialogState
           style: ElevatedButton.styleFrom(
             backgroundColor: Colors.teal,
             foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
           onPressed: _isSaving ? null : _saveSession,
           child: _isSaving
               ? const SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
                 )
               : const Text('Log Session'),
         ),

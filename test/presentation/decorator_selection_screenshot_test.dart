@@ -97,12 +97,14 @@ void main() {
     await tester.pumpAndSettle();
 
     Future<void> saveScreenshot(String filename) async {
-      if (const bool.fromEnvironment('CAPTURE_SCREENSHOTS', defaultValue: false)) {
+      if (const bool.fromEnvironment('CAPTURE_SCREENSHOTS',
+          defaultValue: false)) {
         await tester.runAsync(() async {
-          final boundary =
-              repaintKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
+          final boundary = repaintKey.currentContext!.findRenderObject()
+              as RenderRepaintBoundary;
           final image = await boundary.toImage(pixelRatio: 1.5);
-          final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+          final byteData =
+              await image.toByteData(format: ui.ImageByteFormat.png);
           final bytes = byteData!.buffer.asUint8List();
           await File(filename).writeAsBytes(bytes);
         });
@@ -124,7 +126,8 @@ void main() {
     final b1Left = tester.getTopLeft(b1Finder);
 
     final gesture = await tester.startGesture(catCenter);
-    await tester.pump(const Duration(milliseconds: 600)); // enters long-press drag mode
+    await tester
+        .pump(const Duration(milliseconds: 600)); // enters long-press drag mode
 
     // Move cat slightly to the left over Dune
     await gesture.moveTo(Offset(catCenter.dx - 40, catCenter.dy));

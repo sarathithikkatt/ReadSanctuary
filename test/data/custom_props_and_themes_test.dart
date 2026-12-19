@@ -100,12 +100,14 @@ void main() {
 
     test('Custom user props are ALWAYS free', () {
       expect(ProFeatureGate.requiresProForProp('custom:12345', false), isFalse);
-      expect(ProFeatureGate.requiresProForProp('custom_prop_abc', false), isFalse);
+      expect(
+          ProFeatureGate.requiresProForProp('custom_prop_abc', false), isFalse);
     });
   });
 
   group('Custom Props Creation and Persistence Tests', () {
-    test('Creating a custom prop saves file and persists to SharedPreferences', () async {
+    test('Creating a custom prop saves file and persists to SharedPreferences',
+        () async {
       final notifier = CustomPropsNotifier(storageHelper);
 
       // Simple 10-byte dummy image

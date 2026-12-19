@@ -59,7 +59,9 @@ void main() {
       ),
     ];
 
-    test('Filters exclusively status=tbr by format, length bracket, mood, and shelf', () {
+    test(
+        'Filters exclusively status=tbr by format, length bracket, mood, and shelf',
+        () {
       final cozyPhysical = TbrRouletteHelper.filterCandidates(
         candidates,
         const TbrRouletteCriteria(
@@ -94,7 +96,8 @@ void main() {
   });
 
   group('ReadingChallengeProgressHelper Pure Dart Tests', () {
-    test('Evaluates books, pages, and minutes challenges with format filters', () {
+    test('Evaluates books, pages, and minutes challenges with format filters',
+        () {
       const challengeBooks = ReadingChallengeEntity(
         id: 'c-books',
         title: '5 Physical Books',
@@ -147,7 +150,8 @@ void main() {
         sessions: const [],
         cycles: cycles,
       );
-      expect(booksEval.currentValue, 2); // Two cycles on b1; b2 excluded by physical filter
+      expect(booksEval.currentValue,
+          2); // Two cycles on b1; b2 excluded by physical filter
 
       const challengePages = ReadingChallengeEntity(
         id: 'c-pages',
@@ -248,7 +252,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     });
 
-    testWidgets('CustomChallengesSection creates preset challenge and renders progress',
+    testWidgets(
+        'CustomChallengesSection creates preset challenge and renders progress',
         (tester) async {
       final db = AppDatabase(NativeDatabase.memory());
       addTearDown(() async => db.close());

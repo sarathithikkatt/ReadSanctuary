@@ -121,9 +121,10 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('PRAGMA foreign_keys = ON;');
           if (details.wasCreated) {
             await createFtsTableAndTriggers();
-            final count = await customSelect('SELECT COUNT(*) AS c FROM shelves;')
-                .map((row) => row.read<int>('c'))
-                .getSingle();
+            final count =
+                await customSelect('SELECT COUNT(*) AS c FROM shelves;')
+                    .map((row) => row.read<int>('c'))
+                    .getSingle();
             if (count == 0) {
               await into(shelves).insert(
                 ShelvesCompanion.insert(

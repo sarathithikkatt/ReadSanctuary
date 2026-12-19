@@ -8,7 +8,9 @@ import 'package:sqlite3/sqlite3.dart' as sqlite;
 
 void main() {
   group('Drift Schema v7 -> v8 Migration Tests', () {
-    test('Upgrades v7 SQLite database to v8 preserving rows, adding new columns, and creating read_cycles', () async {
+    test(
+        'Upgrades v7 SQLite database to v8 preserving rows, adding new columns, and creating read_cycles',
+        () async {
       final rawDb = sqlite.sqlite3.openInMemory();
 
       rawDb.execute('''
@@ -53,7 +55,8 @@ void main() {
       ''');
       rawDb.execute('CREATE INDEX books_isbn13_idx ON books (isbn13);');
       rawDb.execute('CREATE INDEX books_status_idx ON books (status);');
-      rawDb.execute('CREATE INDEX books_last_read_at_idx ON books (last_read_at);');
+      rawDb.execute(
+          'CREATE INDEX books_last_read_at_idx ON books (last_read_at);');
 
       rawDb.execute('''
         CREATE TABLE shelves (
@@ -68,7 +71,8 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute('CREATE INDEX shelves_sort_order_idx ON shelves (sort_order);');
+      rawDb.execute(
+          'CREATE INDEX shelves_sort_order_idx ON shelves (sort_order);');
 
       rawDb.execute('''
         CREATE TABLE shelf_items (
@@ -82,8 +86,10 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute('CREATE INDEX shelf_items_shelf_idx ON shelf_items (shelf_id, position_index);');
-      rawDb.execute('CREATE INDEX shelf_items_book_idx ON shelf_items (book_id);');
+      rawDb.execute(
+          'CREATE INDEX shelf_items_shelf_idx ON shelf_items (shelf_id, position_index);');
+      rawDb.execute(
+          'CREATE INDEX shelf_items_book_idx ON shelf_items (book_id);');
 
       rawDb.execute('''
         CREATE TABLE reading_sessions (
@@ -96,8 +102,10 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute('CREATE INDEX reading_sessions_book_idx ON reading_sessions (book_id);');
-      rawDb.execute('CREATE INDEX reading_sessions_time_idx ON reading_sessions (start_time);');
+      rawDb.execute(
+          'CREATE INDEX reading_sessions_book_idx ON reading_sessions (book_id);');
+      rawDb.execute(
+          'CREATE INDEX reading_sessions_time_idx ON reading_sessions (start_time);');
 
       rawDb.execute('''
         CREATE TABLE book_notes (
@@ -110,7 +118,8 @@ void main() {
           PRIMARY KEY (id)
         );
       ''');
-      rawDb.execute('CREATE INDEX book_notes_book_idx ON book_notes (book_id);');
+      rawDb
+          .execute('CREATE INDEX book_notes_book_idx ON book_notes (book_id);');
 
       rawDb.execute('''
         CREATE TABLE book_shelves (
@@ -119,7 +128,8 @@ void main() {
           PRIMARY KEY (book_id, shelf_id)
         );
       ''');
-      rawDb.execute('CREATE INDEX book_shelves_shelf_idx ON book_shelves (shelf_id);');
+      rawDb.execute(
+          'CREATE INDEX book_shelves_shelf_idx ON book_shelves (shelf_id);');
 
       rawDb.execute('''
         INSERT INTO books (

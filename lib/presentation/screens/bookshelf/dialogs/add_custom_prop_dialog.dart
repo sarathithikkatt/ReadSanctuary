@@ -79,9 +79,8 @@ class _AddCustomPropDialogState extends ConsumerState<AddCustomPropDialog> {
       return;
     }
 
-    final name = _nameCtrl.text.trim().isEmpty
-        ? 'Custom Prop'
-        : _nameCtrl.text.trim();
+    final name =
+        _nameCtrl.text.trim().isEmpty ? 'Custom Prop' : _nameCtrl.text.trim();
 
     setState(() {
       _isSaving = true;
@@ -265,9 +264,8 @@ class _AddCustomPropDialogState extends ConsumerState<AddCustomPropDialog> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
-                    onPressed: _isSaving
-                        ? null
-                        : () => _pickImage(ImageSource.camera),
+                    onPressed:
+                        _isSaving ? null : () => _pickImage(ImageSource.camera),
                   ),
                 ),
               ],

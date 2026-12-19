@@ -26,11 +26,13 @@ class OpenLibraryMetadataSource implements BookMetadataSource {
       return await _api.getByIsbn(isbn);
     } on DioException catch (e) {
       if (e.response?.statusCode == 429) {
-        throw const RateLimitFailure('Open Library rate limit exceeded (HTTP 429)');
+        throw const RateLimitFailure(
+            'Open Library rate limit exceeded (HTTP 429)');
       }
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout) {
-        throw NetworkFailure('Open Library connection timed out: ${e.message}', e);
+        throw NetworkFailure(
+            'Open Library connection timed out: ${e.message}', e);
       }
       throw ServerFailure('Open Library HTTP error: ${e.response?.statusCode}',
           e.response?.statusCode, e);
@@ -41,7 +43,8 @@ class OpenLibraryMetadataSource implements BookMetadataSource {
   }
 
   @override
-  Future<List<BookMetadata>> searchByQuery(String query, {int limit = 20}) async {
+  Future<List<BookMetadata>> searchByQuery(String query,
+      {int limit = 20}) async {
     try {
       final results = await _api.search(query);
       if (results.length > limit) {
@@ -50,11 +53,13 @@ class OpenLibraryMetadataSource implements BookMetadataSource {
       return results;
     } on DioException catch (e) {
       if (e.response?.statusCode == 429) {
-        throw const RateLimitFailure('Open Library rate limit exceeded (HTTP 429)');
+        throw const RateLimitFailure(
+            'Open Library rate limit exceeded (HTTP 429)');
       }
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout) {
-        throw NetworkFailure('Open Library connection timed out: ${e.message}', e);
+        throw NetworkFailure(
+            'Open Library connection timed out: ${e.message}', e);
       }
       throw ServerFailure('Open Library HTTP error: ${e.response?.statusCode}',
           e.response?.statusCode, e);

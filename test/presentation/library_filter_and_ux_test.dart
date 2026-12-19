@@ -24,7 +24,8 @@ void main() {
   });
 
   group('Phase 4: Library Filtering & High-Signal UX Tests', () {
-    testWidgets('CoverImageCard renders typographic fallback card when offline/no image',
+    testWidgets(
+        'CoverImageCard renders typographic fallback card when offline/no image',
         (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
@@ -43,7 +44,8 @@ void main() {
       expect(find.text('Brandon Sanderson'), findsOneWidget);
     });
 
-    testWidgets('LibraryFilterBottomSheet renders Filter and Sort tabs with chips',
+    testWidgets(
+        'LibraryFilterBottomSheet renders Filter and Sort tabs with chips',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
@@ -124,7 +126,8 @@ void main() {
       expect(find.byIcon(Icons.check), findsOneWidget);
     });
 
-    test('LibraryFilterNotifier and filteredBooksProvider filter by status and sort correctly',
+    test(
+        'LibraryFilterNotifier and filteredBooksProvider filter by status and sort correctly',
         () async {
       final now = DateTime.now().millisecondsSinceEpoch;
 

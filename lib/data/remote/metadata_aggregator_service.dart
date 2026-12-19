@@ -65,8 +65,7 @@ class MetadataAggregatorService {
               await secondarySource.fetchByIsbn(isbn).timeout(timeout);
           if (secondary != null) {
             current = current.copyWith(
-              title:
-                  current.title.isNotEmpty ? current.title : secondary.title,
+              title: current.title.isNotEmpty ? current.title : secondary.title,
               subtitle: current.subtitle ?? secondary.subtitle,
               authors: current.authors.isNotEmpty
                   ? current.authors
@@ -98,9 +97,8 @@ class MetadataAggregatorService {
 
     for (final source in _sources) {
       try {
-        final results = await source
-            .searchByQuery(query, limit: limit)
-            .timeout(timeout);
+        final results =
+            await source.searchByQuery(query, limit: limit).timeout(timeout);
         if (results.isNotEmpty) {
           return results;
         }

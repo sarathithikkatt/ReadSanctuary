@@ -3,7 +3,9 @@ import 'package:readsanctuary/data/services/google_drive_backup_service.dart';
 
 void main() {
   group('GoogleDriveBackupService.computeMediaSyncPlan Tests', () {
-    test('detects missing local files for download, hash-mismatched remote files for upload, and honors includeEbooks', () {
+    test(
+        'detects missing local files for download, hash-mismatched remote files for upload, and honors includeEbooks',
+        () {
       const local = MediaManifest(
         entries: {
           'covers/unchanged.jpg': MediaManifestEntry(

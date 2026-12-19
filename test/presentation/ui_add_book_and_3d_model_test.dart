@@ -14,18 +14,21 @@ import 'package:readsanctuary/presentation/screens/bookshelf/widgets/interactive
 
 Future<void> _loadTestFonts() async {
   try {
-    const fontDir = r'D:\Dev\Flutter\flutter\bin\cache\artifacts\material_fonts';
+    const fontDir =
+        r'D:\Dev\Flutter\flutter\bin\cache\artifacts\material_fonts';
     final robotoFile = File('$fontDir\\roboto-regular.ttf');
     if (robotoFile.existsSync()) {
       final fontLoader = FontLoader('Roboto');
-      fontLoader.addFont(robotoFile.readAsBytes().then((b) => ByteData.sublistView(b)));
+      fontLoader.addFont(
+          robotoFile.readAsBytes().then((b) => ByteData.sublistView(b)));
       await fontLoader.load();
     }
 
     final iconsFile = File('$fontDir\\materialicons-regular.otf');
     if (iconsFile.existsSync()) {
       final iconLoader = FontLoader('MaterialIcons');
-      iconLoader.addFont(iconsFile.readAsBytes().then((b) => ByteData.sublistView(b)));
+      iconLoader.addFont(
+          iconsFile.readAsBytes().then((b) => ByteData.sublistView(b)));
       await iconLoader.load();
     }
   } catch (e) {
@@ -84,7 +87,8 @@ void main() {
   }
 
   group('UI Testing: Add Book and 3D Model Formation', () {
-    testWidgets('Complete UI flow: Add book via dialog, view on shelf, open detail and 3D inspect',
+    testWidgets(
+        'Complete UI flow: Add book via dialog, view on shelf, open detail and 3D inspect',
         (WidgetTester tester) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
       final appKey = GlobalKey();
@@ -106,7 +110,8 @@ void main() {
       // Verify app loaded with default shelves
       expect(find.text('Currently Reading'), findsOneWidget);
       expect(find.text('Favorites & TBR'), findsOneWidget);
-      await saveScreenshot(tester, appKey, 'screenshot_ui_1_bookshelf_empty.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_1_bookshelf_empty.png');
 
       // 2. Tap FloatingActionButton to Add Book
       final addBookFab = find.widgetWithText(FloatingActionButton, 'Add Book');
@@ -115,7 +120,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Add Book to Shelf'), findsOneWidget);
-      await saveScreenshot(tester, appKey, 'screenshot_ui_2_add_book_dialog.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_2_add_book_dialog.png');
 
       // 3. Fill in book details: "Dune" by Frank Herbert (680 pages, Hardcover)
       await tester.enterText(
@@ -131,7 +137,8 @@ void main() {
           find.widgetWithText(TextField, 'Vol # (e.g. 1.5)'), '1.0');
 
       await tester.pump();
-      await saveScreenshot(tester, appKey, 'screenshot_ui_3_add_book_filled.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_3_add_book_filled.png');
 
       // 4. Submit Add Book Form
       await tester.tap(find.widgetWithText(ElevatedButton, 'Add Book'));
@@ -147,7 +154,8 @@ void main() {
       // Verify book spine rendered on the wooden shelf
       expect(find.byType(BookSpine25DWidget), findsOneWidget);
       expect(find.text('Dune'), findsWidgets);
-      await saveScreenshot(tester, appKey, 'screenshot_ui_4_bookshelf_with_new_book.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_4_bookshelf_with_new_book.png');
 
       // 5. Tap the book spine to navigate to BookDetailScreen
       await tester.tap(find.byType(BookSpine25DWidget).first);
@@ -155,7 +163,8 @@ void main() {
 
       expect(find.text('Dune Chronicles #1.0'), findsOneWidget);
       expect(find.text('Read Timer'), findsOneWidget);
-      await saveScreenshot(tester, appKey, 'screenshot_ui_5_book_detail_screen.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_5_book_detail_screen.png');
 
       // 6. Tap the book cover preview to trigger Interactive 3D Model Viewer
       // GestureDetector in BookDetailHeader triggers Interactive3dBookViewer.show(context, book: book)
@@ -171,7 +180,8 @@ void main() {
       expect(find.text('Back Cover'), findsOneWidget);
       expect(find.text('Front Cover'), findsOneWidget);
 
-      await saveScreenshot(tester, appKey, 'screenshot_ui_6_3d_model_isometric_formed.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_6_3d_model_isometric_formed.png');
 
       // 7. Test rotation preset chip: 'Spine'
       final spineChip = find.text('Spine');
@@ -180,7 +190,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pumpAndSettle();
-      await saveScreenshot(tester, appKey, 'screenshot_ui_7_3d_model_spine_face.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_7_3d_model_spine_face.png');
 
       // 8. Test rotation preset chip: 'Page Edges'
       final pageEdgesChip = find.text('Page Edges');
@@ -189,7 +200,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pumpAndSettle();
-      await saveScreenshot(tester, appKey, 'screenshot_ui_8_3d_model_page_edges.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_8_3d_model_page_edges.png');
 
       // 9. Test rotation preset chip: 'Back Cover'
       final backCoverChip = find.text('Back Cover');
@@ -198,7 +210,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pumpAndSettle();
-      await saveScreenshot(tester, appKey, 'screenshot_ui_9_3d_model_back_cover.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_9_3d_model_back_cover.png');
 
       // 10. Test rotation preset chip: 'Front Cover'
       final frontCoverChip = find.text('Front Cover');
@@ -207,7 +220,8 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       await tester.pumpAndSettle();
-      await saveScreenshot(tester, appKey, 'screenshot_ui_10_3d_model_front_cover.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_10_3d_model_front_cover.png');
 
       // 11. Test Auto-Orbit turntable mode
       final autoOrbitBtn = find.text('Auto Orbit');
@@ -215,7 +229,8 @@ void main() {
       await tester.tap(autoOrbitBtn);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await saveScreenshot(tester, appKey, 'screenshot_ui_11_3d_model_auto_orbit.png');
+      await saveScreenshot(
+          tester, appKey, 'screenshot_ui_11_3d_model_auto_orbit.png');
 
       // Stop Auto Orbit before finishing
       await tester.tap(find.text('Pause'));
@@ -247,7 +262,8 @@ void main() {
         spineTextHex: 0xFFFFFFFF,
         createdAt: 1700000000,
         updatedAt: 1700000000,
-        lastReadPage: 340, // 50% reading progress -> triggers crimson silk ribbon!
+        lastReadPage:
+            340, // 50% reading progress -> triggers crimson silk ribbon!
         seriesName: 'Dune Chronicles',
         seriesIndex: 1.0,
       );

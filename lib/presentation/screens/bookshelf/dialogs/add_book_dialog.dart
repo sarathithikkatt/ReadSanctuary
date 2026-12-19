@@ -68,6 +68,8 @@ class _AddBookDialogState extends State<AddBookDialog> {
   String? _selectedShelfId;
   String? _pickedPdfPath;
   String? _pdfFileName;
+  String? _pickedAudioPath;
+  String? _audioFileName;
   List<Shelf> _shelves = [];
   bool _isLoading = true;
   static const _uuid = Uuid();
@@ -141,7 +143,8 @@ class _AddBookDialogState extends State<AddBookDialog> {
     final now = DateTime.now().millisecondsSinceEpoch;
     final spineColors = ColorExtractor.generateFromTitle(title);
     final isAudiobook = _format == BookFormat.audiobook.id;
-    final pages = isAudiobook ? 250 : (int.tryParse(_pageCtrl.text.trim()) ?? 250);
+    final pages =
+        isAudiobook ? 250 : (int.tryParse(_pageCtrl.text.trim()) ?? 250);
     final totalDurationMinutes =
         isAudiobook ? Formatters.parseHhMm(_totalDurationCtrl.text) : null;
     final isLent = _status == ReadingStatus.lent.id;
@@ -162,7 +165,8 @@ class _AddBookDialogState extends State<AddBookDialog> {
         pageCount: drift.Value(pages),
         format: drift.Value(_format),
         status: _status,
-        finishedAt: _status == 'finished' ? drift.Value(now) : const drift.Value(null),
+        finishedAt:
+            _status == 'finished' ? drift.Value(now) : const drift.Value(null),
         seriesName: drift.Value(
           _seriesNameCtrl.text.trim().isNotEmpty
               ? _seriesNameCtrl.text.trim()
@@ -170,9 +174,11 @@ class _AddBookDialogState extends State<AddBookDialog> {
         ),
         seriesIndex: drift.Value(seriesIdx),
         pdfPath: drift.Value(_pickedPdfPath),
+        audioPath: drift.Value(_pickedAudioPath),
         lastReadPage: const drift.Value(1),
         totalDurationMinutes: drift.Value(totalDurationMinutes),
-        listenedDurationMinutes: isAudiobook ? const drift.Value(0) : const drift.Value(null),
+        listenedDurationMinutes:
+            isAudiobook ? const drift.Value(0) : const drift.Value(null),
         lentAt: isLent ? drift.Value(now) : const drift.Value(null),
         remindAfterDays: drift.Value(remindDays),
         spineColorHex: spineColors.spineColorHex,
@@ -306,8 +312,8 @@ class _AddBookDialogState extends State<AddBookDialog> {
                       Navigator.of(context).pop();
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) =>
-                              BookSearchScreen(initialShelfId: _selectedShelfId),
+                          builder: (_) => BookSearchScreen(
+                              initialShelfId: _selectedShelfId),
                         ),
                       );
                     },
@@ -347,7 +353,8 @@ class _AddBookDialogState extends State<AddBookDialog> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(child: Divider(color: Colors.grey.shade300, height: 1)),
+                Expanded(
+                    child: Divider(color: Colors.grey.shade300, height: 1)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
@@ -359,7 +366,8 @@ class _AddBookDialogState extends State<AddBookDialog> {
                     ),
                   ),
                 ),
-                Expanded(child: Divider(color: Colors.grey.shade300, height: 1)),
+                Expanded(
+                    child: Divider(color: Colors.grey.shade300, height: 1)),
               ],
             ),
             const SizedBox(height: 12),
@@ -519,48 +527,94 @@ class _AddBookDialogState extends State<AddBookDialog> {
               ),
             ],
             const SizedBox(height: 10),
-            // Upload PDF Option
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                side: BorderSide(
-                  color: _pickedPdfPath != null
-                      ? Colors.green.shade600
-                      : Colors.black.withOpacity(0.12),
+            if (_format == BookFormat.audiobook.id)
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  side: BorderSide(
+                    color: _pickedAudioPath != null
+                        ? Colors.green.shade600
+                        : Colors.black.withOpacity(0.12),
+                  ),
+                  backgroundColor:
+                      _pickedAudioPath != null ? Colors.green.shade50 : null,
                 ),
-                backgroundColor:
-                    _pickedPdfPath != null ? Colors.green.shade50 : null,
-              ),
-              icon: Icon(
-                _pickedPdfPath != null
-                    ? Icons.picture_as_pdf
-                    : Icons.upload_file,
-                size: 18,
-                color: _pickedPdfPath != null ? Colors.green.shade700 : null,
-              ),
-              label: Text(
-                _pdfFileName != null
-                    ? 'PDF: $_pdfFileName'
-                    : 'Attach PDF File (eBook)',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: _pickedPdfPath != null ? Colors.green.shade800 : null,
+                icon: Icon(
+                  _pickedAudioPath != null
+                      ? Icons.audiotrack
+                      : Icons.library_music_outlined,
+                  size: 18,
+                  color:
+                      _pickedAudioPath != null ? Colors.green.shade700 : null,
                 ),
+                label: Text(
+                  _audioFileName != null
+                      ? 'Audio: $_audioFileName'
+                      : 'Attach Audiobook File (MP3 / M4B)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color:
+                        _pickedAudioPath != null ? Colors.green.shade800 : null,
+                  ),
+                ),
+                onPressed: () async {
+                  final storage = ImageStorageHelper();
+                  final path = await storage.pickAndSaveAudiobook();
+                  if (path != null && mounted) {
+                    setState(() {
+                      _pickedAudioPath = path;
+                      _audioFileName = path.split('/').last;
+                      _format = BookFormat.audiobook.id;
+                    });
+                  }
+                },
+              )
+            else
+              // Upload PDF / EPUB Option
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  side: BorderSide(
+                    color: _pickedPdfPath != null
+                        ? Colors.green.shade600
+                        : Colors.black.withOpacity(0.12),
+                  ),
+                  backgroundColor:
+                      _pickedPdfPath != null ? Colors.green.shade50 : null,
+                ),
+                icon: Icon(
+                  _pickedPdfPath != null
+                      ? Icons.picture_as_pdf
+                      : Icons.upload_file,
+                  size: 18,
+                  color: _pickedPdfPath != null ? Colors.green.shade700 : null,
+                ),
+                label: Text(
+                  _pdfFileName != null
+                      ? 'PDF: $_pdfFileName'
+                      : 'Attach PDF File (eBook)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color:
+                        _pickedPdfPath != null ? Colors.green.shade800 : null,
+                  ),
+                ),
+                onPressed: () async {
+                  final storage = ImageStorageHelper();
+                  final path = await storage.pickAndSavePdf();
+                  if (path != null && mounted) {
+                    setState(() {
+                      _pickedPdfPath = path;
+                      _pdfFileName = path.split('/').last;
+                      _format = BookFormat.ebook.id;
+                    });
+                  }
+                },
               ),
-              onPressed: () async {
-                final storage = ImageStorageHelper();
-                final path = await storage.pickAndSavePdf();
-                if (path != null && mounted) {
-                  setState(() {
-                    _pickedPdfPath = path;
-                    _pdfFileName = path.split('/').last;
-                    _format = BookFormat.ebook.id;
-                  });
-                }
-              },
-            ),
           ],
         ),
       ),

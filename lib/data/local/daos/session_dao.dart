@@ -7,7 +7,8 @@ import '../tables/reading_sessions.dart';
 
 part 'session_dao.g.dart';
 
-@DriftAccessor(tables: [ReadingSessions, BookNotes, ReadCycles, ReadingChallenges])
+@DriftAccessor(
+    tables: [ReadingSessions, BookNotes, ReadCycles, ReadingChallenges])
 class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
   SessionDao(super.db);
 
@@ -92,9 +93,11 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
   /// Streams all bookmarks for a specific book ordered ascending by page number.
   Stream<List<BookNote>> watchBookmarksForBook(String bookId) {
     return (select(bookNotes)
-          ..where((t) => t.bookId.equals(bookId) & t.noteType.equals('bookmark'))
+          ..where(
+              (t) => t.bookId.equals(bookId) & t.noteType.equals('bookmark'))
           ..orderBy([
-            (t) => OrderingTerm(expression: t.pageNumber, mode: OrderingMode.asc)
+            (t) =>
+                OrderingTerm(expression: t.pageNumber, mode: OrderingMode.asc)
           ]))
         .watch();
   }
@@ -102,9 +105,11 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
   /// Fetches all bookmarks for a specific book ordered ascending by page number.
   Future<List<BookNote>> getBookmarksForBook(String bookId) {
     return (select(bookNotes)
-          ..where((t) => t.bookId.equals(bookId) & t.noteType.equals('bookmark'))
+          ..where(
+              (t) => t.bookId.equals(bookId) & t.noteType.equals('bookmark'))
           ..orderBy([
-            (t) => OrderingTerm(expression: t.pageNumber, mode: OrderingMode.asc)
+            (t) =>
+                OrderingTerm(expression: t.pageNumber, mode: OrderingMode.asc)
           ]))
         .get();
   }
@@ -158,8 +163,10 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
     return (select(readCycles)
           ..where((t) => t.bookId.equals(bookId))
           ..orderBy([
-            (t) => OrderingTerm(expression: t.cycleNumber, mode: OrderingMode.asc),
-            (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.asc),
+            (t) =>
+                OrderingTerm(expression: t.cycleNumber, mode: OrderingMode.asc),
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.asc),
           ]))
         .watch();
   }
@@ -169,8 +176,10 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
     return (select(readCycles)
           ..where((t) => t.bookId.equals(bookId))
           ..orderBy([
-            (t) => OrderingTerm(expression: t.cycleNumber, mode: OrderingMode.asc),
-            (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.asc),
+            (t) =>
+                OrderingTerm(expression: t.cycleNumber, mode: OrderingMode.asc),
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.asc),
           ]))
         .get();
   }
@@ -179,8 +188,10 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
   Stream<List<ReadCycle>> watchAllReadCycles() {
     return (select(readCycles)
           ..orderBy([
-            (t) => OrderingTerm(expression: t.finishedAt, mode: OrderingMode.desc),
-            (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+            (t) =>
+                OrderingTerm(expression: t.finishedAt, mode: OrderingMode.desc),
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
           ]))
         .watch();
   }
@@ -189,8 +200,10 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
   Future<List<ReadCycle>> getAllReadCycles() {
     return (select(readCycles)
           ..orderBy([
-            (t) => OrderingTerm(expression: t.finishedAt, mode: OrderingMode.desc),
-            (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+            (t) =>
+                OrderingTerm(expression: t.finishedAt, mode: OrderingMode.desc),
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
           ]))
         .get();
   }
@@ -215,8 +228,10 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
           ..where((t) =>
               includeDeleted ? const Constant(true) : t.deletedAt.isNull())
           ..orderBy([
-            (t) => OrderingTerm(expression: t.endDateMs, mode: OrderingMode.asc),
-            (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+            (t) =>
+                OrderingTerm(expression: t.endDateMs, mode: OrderingMode.asc),
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
           ]))
         .watch();
   }
@@ -229,8 +244,10 @@ class SessionDao extends DatabaseAccessor<AppDatabase> with _$SessionDaoMixin {
           ..where((t) =>
               includeDeleted ? const Constant(true) : t.deletedAt.isNull())
           ..orderBy([
-            (t) => OrderingTerm(expression: t.endDateMs, mode: OrderingMode.asc),
-            (t) => OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
+            (t) =>
+                OrderingTerm(expression: t.endDateMs, mode: OrderingMode.asc),
+            (t) =>
+                OrderingTerm(expression: t.createdAt, mode: OrderingMode.desc),
           ]))
         .get();
   }

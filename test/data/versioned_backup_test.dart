@@ -90,7 +90,8 @@ void main() {
 
       // Verify ZERO duplicate books, shelves, or sessions
       final books = await db.bookDao.getAllBooks();
-      expect(books.length, 1, reason: 'Must not duplicate books on repeated restore');
+      expect(books.length, 1,
+          reason: 'Must not duplicate books on repeated restore');
 
       final shelves = await db.shelfDao.getAllShelves();
       expect(shelves.length, 3, reason: 'Must not duplicate shelves');
@@ -147,7 +148,8 @@ void main() {
         }
       };
 
-      final gzippedNewer = gzip.encode(utf8.encode(jsonEncode(newerSnapshotJson)));
+      final gzippedNewer =
+          gzip.encode(utf8.encode(jsonEncode(newerSnapshotJson)));
       final newerSnapshot = await deserializer.deserializeBytes(gzippedNewer);
 
       await restoreService.restoreSnapshot(db, newerSnapshot);
@@ -185,7 +187,8 @@ void main() {
         }
       };
 
-      final gzippedOlder = gzip.encode(utf8.encode(jsonEncode(olderSnapshotJson)));
+      final gzippedOlder =
+          gzip.encode(utf8.encode(jsonEncode(olderSnapshotJson)));
       final olderSnapshot = await deserializer.deserializeBytes(gzippedOlder);
 
       await restoreService.restoreSnapshot(db, olderSnapshot);

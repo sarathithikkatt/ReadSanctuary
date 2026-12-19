@@ -35,8 +35,7 @@ abstract final class EpubHighlightHelper {
     final clampedHint = hintIndex.clamp(0, paragraphs.length - 1);
     for (int offset = 0; offset < paragraphs.length; offset++) {
       final forward = clampedHint + offset;
-      if (forward < paragraphs.length &&
-          paragraphs[forward].contains(needle)) {
+      if (forward < paragraphs.length && paragraphs[forward].contains(needle)) {
         return forward;
       }
       if (offset > 0) {
@@ -76,7 +75,8 @@ abstract final class EpubHighlightHelper {
     final rawSegments = <HighlightSegment>[];
     for (final note in chapterQuotes) {
       if (note.noteType.toLowerCase() != 'quote') continue;
-      if (note.paragraphIndex != null && note.paragraphIndex != paragraphIndex) {
+      if (note.paragraphIndex != null &&
+          note.paragraphIndex != paragraphIndex) {
         continue;
       }
 

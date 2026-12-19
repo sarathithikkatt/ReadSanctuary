@@ -7,7 +7,8 @@ class BookNoteEntity {
   final int? pageNumber;
   final int? paragraphIndex; // 0-based EPUB paragraph index (Schema v8)
   final String? highlightColor; // 'amber', 'mint', or null (Schema v8)
-  final String? annotation; // Optional user note attached to quote/highlight (Schema v8)
+  final String?
+      annotation; // Optional user note attached to quote/highlight (Schema v8)
   final int createdAt; // Unix epoch ms
 
   const BookNoteEntity({

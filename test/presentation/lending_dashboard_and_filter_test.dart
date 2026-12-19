@@ -18,7 +18,8 @@ class _MockLendingReminderService extends Mock
 
 void main() {
   group('LendingStatusHelper Pure Dart Tests', () {
-    test('Calculates daysOut, isOverdue, and sorts overdue books by urgency', () {
+    test('Calculates daysOut, isOverdue, and sorts overdue books by urgency',
+        () {
       const msPerDay = 86400000;
       const nowMs = 100 * msPerDay;
 
@@ -78,8 +79,7 @@ void main() {
       addTearDown(() async => db.close());
 
       final mockReminder = _MockLendingReminderService();
-      when(() => mockReminder.cancelReminder(any()))
-          .thenAnswer((_) async {});
+      when(() => mockReminder.cancelReminder(any())).thenAnswer((_) async {});
 
       final now = DateTime.now().millisecondsSinceEpoch;
       const msPerDay = 86400000;

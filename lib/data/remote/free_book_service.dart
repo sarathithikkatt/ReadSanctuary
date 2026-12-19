@@ -23,7 +23,8 @@ class FreeBookService {
                 headers: {
                   'User-Agent':
                       'Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36',
-                  'Accept': 'application/json,application/atom+xml,text/html,*/*',
+                  'Accept':
+                      'application/json,application/atom+xml,text/html,*/*',
                 },
               ),
             ),
@@ -31,7 +32,8 @@ class FreeBookService {
 
   /// Searches for free books and eBooks/PDFs across Standard Ebooks,
   /// OpenLibrary/Internet Archive, and Project Gutenberg.
-  Future<List<BookMetadata>> searchFreeBooks(String query, {int limit = 20}) async {
+  Future<List<BookMetadata>> searchFreeBooks(String query,
+      {int limit = 20}) async {
     final cleanQuery = query.trim();
     if (cleanQuery.isEmpty) return [];
 
@@ -55,7 +57,8 @@ class FreeBookService {
 
   /// Searches Standard Ebooks via its public Atom XML feed.
   /// Standard Ebooks provides carefully typeset, modern editions of public domain literature.
-  Future<List<BookMetadata>> searchStandardEbooks(String query, {int limit = 12}) async {
+  Future<List<BookMetadata>> searchStandardEbooks(String query,
+      {int limit = 12}) async {
     final cleanQuery = query.trim();
     if (cleanQuery.isEmpty) return [];
 
@@ -76,9 +79,11 @@ class FreeBookService {
   }
 
   /// Fetches new releases and featured works from Standard Ebooks.
-  Future<List<BookMetadata>> getStandardEbooksNewReleases({int limit = 12}) async {
+  Future<List<BookMetadata>> getStandardEbooksNewReleases(
+      {int limit = 12}) async {
     try {
-      final response = await _dio.get('https://standardebooks.org/feeds/atom/new-releases');
+      final response =
+          await _dio.get('https://standardebooks.org/feeds/atom/new-releases');
       if (response.statusCode == 200 && response.data != null) {
         final results = parseStandardEbooksAtomFeed(response.data.toString());
         return results.take(limit).toList();
@@ -98,25 +103,29 @@ class FreeBookService {
 
       for (final entry in entries) {
         // Title
-        final title = entry.findElements('title').firstOrNull?.innerText.trim() ?? '';
+        final title =
+            entry.findElements('title').firstOrNull?.innerText.trim() ?? '';
         if (title.isEmpty) continue;
 
         // Authors
         final authors = <String>[];
         for (final authorElem in entry.findElements('author')) {
-          final name = authorElem.findElements('name').firstOrNull?.innerText.trim();
+          final name =
+              authorElem.findElements('name').firstOrNull?.innerText.trim();
           if (name != null && name.isNotEmpty) {
             authors.add(name);
           }
         }
 
         // Summary / Description
-        final summary = entry.findElements('summary').firstOrNull?.innerText.trim() ??
-            entry.findElements('content').firstOrNull?.innerText.trim();
+        final summary =
+            entry.findElements('summary').firstOrNull?.innerText.trim() ??
+                entry.findElements('content').firstOrNull?.innerText.trim();
 
         // Published year
         String? publishYear;
-        final publishedStr = entry.findElements('published').firstOrNull?.innerText.trim();
+        final publishedStr =
+            entry.findElements('published').firstOrNull?.innerText.trim();
         if (publishedStr != null && publishedStr.length >= 4) {
           publishYear = publishedStr.substring(0, 4);
         }
@@ -157,7 +166,9 @@ class FreeBookService {
           for (final link in links) {
             final rel = link.getAttribute('rel') ?? '';
             final href = link.getAttribute('href');
-            if (rel == 'enclosure' && href != null && href.toLowerCase().contains('.epub')) {
+            if (rel == 'enclosure' &&
+                href != null &&
+                href.toLowerCase().contains('.epub')) {
               epubUrl = href;
               break;
             }
@@ -208,8 +219,10 @@ class FreeBookService {
         'https://gutendex.com/books/',
         queryParameters: {'page': 1},
       );
-      if (gbResponse.statusCode == 200 && gbResponse.data is Map<String, dynamic>) {
-        final gutenbergList = (gbResponse.data['results'] as List<dynamic>?) ?? [];
+      if (gbResponse.statusCode == 200 &&
+          gbResponse.data is Map<String, dynamic>) {
+        final gutenbergList =
+            (gbResponse.data['results'] as List<dynamic>?) ?? [];
         for (final item in gutenbergList.whereType<Map<String, dynamic>>()) {
           final title = item['title']?.toString() ?? 'Unknown';
           final key = title.toLowerCase().trim();
@@ -248,7 +261,8 @@ class FreeBookService {
   }
 
   /// Searches Open Library and Internet Archive for verified public domain scans.
-  Future<List<BookMetadata>> _searchOpenLibrary(String cleanQuery, {int limit = 20}) async {
+  Future<List<BookMetadata>> _searchOpenLibrary(String cleanQuery,
+      {int limit = 20}) async {
     final results = <BookMetadata>[];
     try {
       final olResponse = await _dio.get(
@@ -261,11 +275,15 @@ class FreeBookService {
         },
       );
 
-      if (olResponse.statusCode == 200 && olResponse.data is Map<String, dynamic>) {
+      if (olResponse.statusCode == 200 &&
+          olResponse.data is Map<String, dynamic>) {
         final docs = (olResponse.data['docs'] as List<dynamic>?) ?? [];
         for (final doc in docs.whereType<Map<String, dynamic>>()) {
           final isPublicScan = doc['public_scan_b'] == true;
-          final iaList = (doc['ia'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
+          final iaList = (doc['ia'] as List<dynamic>?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              [];
 
           String? freePdfUrl;
           if (isPublicScan && iaList.isNotEmpty) {
@@ -308,7 +326,8 @@ class FreeBookService {
   }
 
   /// Searches Project Gutenberg via Gutendex.
-  Future<List<BookMetadata>> _searchGutenberg(String cleanQuery, {int limit = 20}) async {
+  Future<List<BookMetadata>> _searchGutenberg(String cleanQuery,
+      {int limit = 20}) async {
     final results = <BookMetadata>[];
     try {
       final gbResponse = await _dio.get(
@@ -316,8 +335,10 @@ class FreeBookService {
         queryParameters: {'search': cleanQuery},
       );
 
-      if (gbResponse.statusCode == 200 && gbResponse.data is Map<String, dynamic>) {
-        final gutenbergList = (gbResponse.data['results'] as List<dynamic>?) ?? [];
+      if (gbResponse.statusCode == 200 &&
+          gbResponse.data is Map<String, dynamic>) {
+        final gutenbergList =
+            (gbResponse.data['results'] as List<dynamic>?) ?? [];
         for (final item in gutenbergList.whereType<Map<String, dynamic>>()) {
           final title = item['title']?.toString() ?? 'Unknown';
           final authors = (item['authors'] as List<dynamic>?)
@@ -394,14 +415,17 @@ class FreeBookService {
     String? preferredMimeType,
   }) {
     if (preferredMimeType != null) {
-      if (formats[preferredMimeType] != null && formats[preferredMimeType].toString().isNotEmpty) {
+      if (formats[preferredMimeType] != null &&
+          formats[preferredMimeType].toString().isNotEmpty) {
         return formats[preferredMimeType].toString();
       }
       // Fuzzy/prefix match: e.g. 'text/plain; charset=us-ascii' or 'text/plain' matches 'text/plain; charset=utf-8'
       final baseType = preferredMimeType.split(';').first.trim().toLowerCase();
       for (final entry in formats.entries) {
         final entryBase = entry.key.split(';').first.trim().toLowerCase();
-        if (entryBase == baseType && entry.value != null && entry.value.toString().isNotEmpty) {
+        if (entryBase == baseType &&
+            entry.value != null &&
+            entry.value.toString().isNotEmpty) {
           return entry.value.toString();
         }
       }
@@ -434,7 +458,8 @@ class FreeBookService {
 
   /// Searches specifically for an available free PDF for an existing book by title and author.
   Future<String?> findFreePdfForBook(String title, {String? author}) async {
-    final query = author != null && author.isNotEmpty ? '$title $author' : title;
+    final query =
+        author != null && author.isNotEmpty ? '$title $author' : title;
     final results = await searchFreeBooks(query, limit: 8);
 
     for (final book in results) {
@@ -470,7 +495,8 @@ class FreeBookService {
     // Optimization for Internet Archive:
     // If given a raw scanned PDF link (frequently 30MB-120MB and heavily rate-limited by IA nodes),
     // probe for the lightweight OCR reflowable EPUB counterpart (~1-2MB) first.
-    if (url.contains('archive.org/download/') && url.toLowerCase().endsWith('.pdf')) {
+    if (url.contains('archive.org/download/') &&
+        url.toLowerCase().endsWith('.pdf')) {
       final epubCandidate = '${url.substring(0, url.length - 4)}.epub';
       try {
         final headRes = await _dio.head(
@@ -490,7 +516,8 @@ class FreeBookService {
       }
     }
 
-    final isEpub = effectiveUrl.toLowerCase().contains('.epub') || effectiveUrl.toLowerCase().contains('epub');
+    final isEpub = effectiveUrl.toLowerCase().contains('.epub') ||
+        effectiveUrl.toLowerCase().contains('epub');
     final ext = isEpub ? 'epub' : 'pdf';
     return await _imageStorageHelper.downloadAndSavePdf(
       effectiveUrl,

@@ -31,14 +31,14 @@ void main() {
     mockFreeBookService = _MockFreeBookService();
     mockBookLookupService = _MockBookLookupService();
 
-    when(() => mockFreeBookService.getPopularFreeBooks(limit: any(named: 'limit')))
+    when(() =>
+            mockFreeBookService.getPopularFreeBooks(limit: any(named: 'limit')))
         .thenAnswer((_) async => []);
-    when(() => mockFreeBookService.getStandardEbooksNewReleases(limit: any(named: 'limit')))
-        .thenAnswer((_) async => []);
-    when(() => mockFreeBookService.searchFreeBooks(any(), limit: any(named: 'limit')))
-        .thenAnswer((_) async => []);
-    when(() => mockBookLookupService.search(any()))
-        .thenAnswer((_) async => []);
+    when(() => mockFreeBookService.getStandardEbooksNewReleases(
+        limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => mockFreeBookService.searchFreeBooks(any(),
+        limit: any(named: 'limit'))).thenAnswer((_) async => []);
+    when(() => mockBookLookupService.search(any())).thenAnswer((_) async => []);
   });
 
   tearDown(() async {
@@ -70,12 +70,15 @@ void main() {
   }
 
   group('First-Run Onboarding Flow Tests', () {
-    testWidgets('shows 3 onboarding CTAs when BookDao is empty and disappears once >= 1 book exists', (tester) async {
+    testWidgets(
+        'shows 3 onboarding CTAs when BookDao is empty and disappears once >= 1 book exists',
+        (tester) async {
       await tester.pumpWidget(buildBookshelfApp());
       await pumpFrames(tester);
 
       // Empty library renders the 3 onboarding CTAs
-      expect(find.byKey(const Key('first_run_onboarding_card')), findsOneWidget);
+      expect(
+          find.byKey(const Key('first_run_onboarding_card')), findsOneWidget);
       expect(find.text('Import Goodreads/StoryGraph'), findsOneWidget);
       expect(find.text('Scan Your First Shelf'), findsOneWidget);
       expect(find.text('Browse Free Classics'), findsOneWidget);
@@ -104,7 +107,8 @@ void main() {
       await disposeTreeCleanlyAndFlushTimers(tester);
     });
 
-    testWidgets('each onboarding CTA navigates to its destination screen', (tester) async {
+    testWidgets('each onboarding CTA navigates to its destination screen',
+        (tester) async {
       await tester.pumpWidget(buildBookshelfApp());
       await pumpFrames(tester);
 
@@ -129,7 +133,8 @@ void main() {
       await tester.tap(find.text('Browse Free Classics'));
       await pumpFrames(tester);
       expect(find.byType(BookSearchScreen), findsOneWidget);
-      final searchWidget = tester.widget<BookSearchScreen>(find.byType(BookSearchScreen));
+      final searchWidget =
+          tester.widget<BookSearchScreen>(find.byType(BookSearchScreen));
       expect(searchWidget.initialFilterFreeOnly, isTrue);
 
       await disposeTreeCleanlyAndFlushTimers(tester);
